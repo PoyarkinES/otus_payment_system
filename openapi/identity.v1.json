@@ -887,6 +887,10 @@
         "description": "Тело запроса PUT /users/me. Поля опциональны."
       },
       "UserEligibilityResponse": {
+        "required": [
+          "eligible",
+          "exists"
+        ],
         "type": "object",
         "properties": {
           "exists": {

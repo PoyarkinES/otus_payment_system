@@ -297,7 +297,8 @@ jobs:
   openapi-payments-drift:
     name: OpenAPI payments drift
     runs-on: ubuntu-latest
-    needs: pack-shared
+    env:
+      NuGetPackageSourceCredentials_github: "Username=${{ github.actor }};Password=${{ secrets.GITHUB_TOKEN }};ValidAuthenticationTypes=Basic"
 
     steps:
       - name: Checkout
@@ -307,9 +308,6 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
-
-      - name: Shared NuGet packages
-        uses: ./.github/actions/shared-packages
 
       - name: Build Payments Host
         run: dotnet build Payments/src/Otus.PaymentSystem.Payments.Host/Otus.PaymentSystem.Payments.Host.csproj --configuration Release

@@ -9,7 +9,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Otus.PaymentSystem.Payments.Application\Otus.PaymentSystem.Payments.Application.csproj" />
     <ProjectReference Include="..\Otus.PaymentSystem.Payments.Infrastructure\Otus.PaymentSystem.Payments.Infrastructure.csproj" />
-    <PackageReference Include="Otus.PaymentSystem.AspNetCore" Version="1.0.0" />
+    <PackageReference Include="Otus.PaymentSystem.AspNetCore" Version="1.0.2" />
     <!-- JwtBearer из Shared тянет OpenIdConnect 8.0.1 при Tokens 8.14.0:
          пиним весь набор IdentityModel одной версией (иначе MissingMethodException в JWT). -->
     <PackageReference Include="Microsoft.IdentityModel.Protocols.OpenIdConnect" Version="8.14.0" />
