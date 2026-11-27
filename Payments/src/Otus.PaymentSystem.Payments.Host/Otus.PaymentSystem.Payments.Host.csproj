@@ -1,13 +1,29 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
-    <Nullable>enable</Nullable>
-    <ImplicitUsings>enable</ImplicitUsings>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);1591</NoWarn>
+    <UserSecretsId>2e8f1c52-9b0a-4f6d-b1d4-3c6f9a71e5b3</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Serilog" Version="4.4.0" />
+    <ProjectReference Include="..\Otus.PaymentSystem.Payments.Application\Otus.PaymentSystem.Payments.Application.csproj" />
+    <ProjectReference Include="..\Otus.PaymentSystem.Payments.Infrastructure\Otus.PaymentSystem.Payments.Infrastructure.csproj" />
+    <PackageReference Include="Otus.PaymentSystem.AspNetCore" Version="1.0.0" />
+    <!-- JwtBearer из Shared тянет OpenIdConnect 8.0.1 при Tokens 8.14.0:
+         пиним весь набор IdentityModel одной версией (иначе MissingMethodException в JWT). -->
+    <PackageReference Include="Microsoft.IdentityModel.Protocols.OpenIdConnect" Version="8.14.0" />
+    <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.14.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.4">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="Serilog.AspNetCore" Version="10.0.0" />
+    <PackageReference Include="Serilog.Formatting.Compact" Version="3.0.0" />
+    <PackageReference Include="Swashbuckle.AspNetCore" Version="7.2.0" />
   </ItemGroup>
 
 </Project>

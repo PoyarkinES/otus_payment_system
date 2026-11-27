@@ -3,9 +3,9 @@ using Otus.PaymentSystem.SharedKernel.Events;
 namespace Otus.PaymentSystem.Payments.Domain.Events;
 
 public record TransferCompleted(
-    Guid UserId,
-    Guid SourceUserId,
-    Guid DestinationUserId,
+    Guid TransferId,
+    Guid FromUserId,
+    Guid ToUserId,
     decimal Amount,
     string Currency,
     DateTimeOffset Timestamp
