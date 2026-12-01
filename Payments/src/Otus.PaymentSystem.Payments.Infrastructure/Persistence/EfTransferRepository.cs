@@ -9,6 +9,13 @@ public sealed class EfTransferRepository(PaymentsDbContext db) : ITransferReposi
     public Task<Transfer?> GetAsync(Guid transferId, CancellationToken ct = default) =>
         db.Transfers.SingleOrDefaultAsync(transfer => transfer.Id == transferId, ct);
 
+    public async Task<IReadOnlyCollection<Transfer>> GetByUserAsync(Guid fromUserId, int limit, CancellationToken ct = default) =>
+        await db.Transfers
+            .Where(transfer => transfer.FromUserId == fromUserId)
+            .OrderByDescending(transfer => transfer.CreatedAt)
+            .Take(limit)
+            .ToArrayAsync(ct);
+
     public async Task AddAsync(Transfer transfer, CancellationToken ct = default) =>
         await db.Transfers.AddAsync(transfer, ct);
 }

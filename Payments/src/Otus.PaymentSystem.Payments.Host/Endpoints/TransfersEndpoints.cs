@@ -8,6 +8,7 @@ using Otus.PaymentSystem.AspNetCore.Problems;
 using Otus.PaymentSystem.Payments.Application.Commands.CreateTransfer;
 using Otus.PaymentSystem.Payments.Application.Contracts;
 using Otus.PaymentSystem.Payments.Application.Queries.GetTransfer;
+using Otus.PaymentSystem.Payments.Application.Queries.GetTransfers;
 using Otus.PaymentSystem.Payments.Host.Contracts;
 
 namespace Otus.PaymentSystem.Payments.Host.Endpoints;
@@ -28,6 +29,11 @@ public static class TransfersEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+
+        group.MapGet("", List)
+            .WithName("ListTransfers")
+            .Produces<IReadOnlyCollection<TransferDto>>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status401Unauthorized);
 
         group.MapGet("/{id:guid}", Get)
             .WithName("GetTransfer")
@@ -73,6 +79,22 @@ public static class TransfersEndpoints
 
         CreateTransferResult result = await mediator.Send(command, cancellationToken);
         return Results.Text(result.Body, ApiProblems.ContentType, System.Text.Encoding.UTF8, result.HttpStatus);
+    }
+
+    private static async Task<IResult> List(
+        ClaimsPrincipal user,
+        IMediator mediator,
+        [FromQuery] int? limit,
+        CancellationToken cancellationToken)
+    {
+        Guid? userId = GetUserId(user);
+        if (userId is null)
+            return ApiProblems.Result(StatusCodes.Status401Unauthorized);
+
+        IReadOnlyCollection<TransferDto> result = await mediator.Send(
+            new GetTransfersQuery(userId.Value, Math.Clamp(limit ?? 20, 1, 100)),
+            cancellationToken);
+        return Results.Ok(result);
     }
 
     private static async Task<IResult> Get(

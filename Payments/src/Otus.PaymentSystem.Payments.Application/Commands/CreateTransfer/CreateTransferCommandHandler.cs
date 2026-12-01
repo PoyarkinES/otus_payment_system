@@ -16,6 +16,7 @@ public sealed class CreateTransferCommandHandler(
     IIdempotencyRepository idempotency,
     ITransferRepository transfers,
     IOutboxRepository outbox,
+    ITransferAuditRepository audit,
     IPaymentsUnitOfWork unitOfWork,
     IUserEligibilityCache eligibilityCache,
     IUserEligibilityClient eligibilityClient,
@@ -100,6 +101,7 @@ public sealed class CreateTransferCommandHandler(
         await transfers.AddAsync(transfer, cancellationToken);
         foreach (var domainEvent in transfer.Events)
             await outbox.AddAsync(OutboxMessage.Create(domainEvent), cancellationToken);
+        await audit.AddAsync(TransferAuditEntry.Create(transfer, fromStatus: null, request.CorrelationId), cancellationToken);
 
         var responseBody = JsonSerializer.Serialize(new
         {

@@ -88,6 +88,37 @@ public sealed record BffWalletOperationResult(
     DateTimeOffset CreatedAt);
 
 /// <summary>
+/// Ответ GET /bff/transfers: история переводов пользователя.
+/// </summary>
+/// <param name="Transfers">Переводы пользователя, от новых к старым.</param>
+public sealed record BffTransfersResult(IReadOnlyCollection<BffTransferResult> Transfers);
+
+/// <summary>
+/// Информация о переводе.
+/// </summary>
+/// <param name="Id">Идентификатор перевода.</param>
+/// <param name="FromUserId">Отправитель.</param>
+/// <param name="ToUserId">Получатель.</param>
+/// <param name="Amount">Сумма перевода.</param>
+/// <param name="Currency">Валюта перевода.</param>
+/// <param name="Status">Статус перевода: Created / Held / Completed / Failed / Confirming.</param>
+/// <param name="FailureCode">Код ошибки для Failed и Confirming (если есть).</param>
+/// <param name="FailureMessage">Описание ошибки (если есть).</param>
+/// <param name="CreatedAt">Дата и время создания перевода.</param>
+/// <param name="CompletedAt">Дата и время завершения (если завершён).</param>
+public sealed record BffTransferResult(
+    Guid Id,
+    Guid FromUserId,
+    Guid ToUserId,
+    decimal Amount,
+    string Currency,
+    string Status,
+    string? FailureCode,
+    string? FailureMessage,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset? CompletedAt);
+
+/// <summary>
 /// BFF-эндпоинты для фронтенда: то, что удобно вызывать из UI, но не хочется
 /// размазывать по сервисам. Публичный вход — Gateway, поэтому контракт живёт здесь.
 /// </summary>
@@ -96,11 +127,14 @@ public static class BffEndpoints
     /// <summary>Имя HttpClient для внутренних вызовов Identity (регистрируется в Program.cs).</summary>
     public const string IdentityClientName = "identity";
     public const string WalletsClientName = "wallets";
+    public const string PaymentsClientName = "payments";
 
     private const string OkStatus = "ok";
     private const string UnavailableStatus = "unavailable";
     private const int DefaultRecentOperations = 5;
     private const int MaximumRecentOperations = 20;
+    private const int DefaultTransfers = 20;
+    private const int MaximumTransfers = 100;
 
     public static IEndpointRouteBuilder MapBffEndpoints(this IEndpointRouteBuilder app)
     {
@@ -135,6 +169,19 @@ public static class BffEndpoints
                              "recentOperations по умолчанию равен 5; допустимый диапазон — 0..20.")
             .RequireAuthorization()
             .Produces<BffWalletsResult>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .ProducesProblem(StatusCodes.Status502BadGateway)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+
+        group.MapGet("/transfers", GetTransfersAsync)
+            .WithName("BffTransfers")
+            .WithSummary("История переводов пользователя")
+            .WithDescription("Возвращает переводы пользователя от новых к старым. " +
+                             $"limit по умолчанию равен {DefaultTransfers}; допустимый диапазон — 1..{MaximumTransfers}.")
+            .RequireAuthorization()
+            .Produces<BffTransfersResult>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status429TooManyRequests)
@@ -250,6 +297,100 @@ public static class BffEndpoints
             return Results.Problem(
                 statusCode: StatusCodes.Status503ServiceUnavailable,
                 title: "Сервис кошельков не ответил вовремя.",
+                detail: "Повторите запрос позже.");
+        }
+    }
+
+    /// <summary>
+    /// Возвращает историю переводов пользователя из Payments. Gateway только проксирует
+    /// список и не содержит бизнес-логики переводов.
+    /// </summary>
+    internal static async Task<IResult> GetTransfersAsync(
+        [FromQuery] int? limit,
+        HttpContext context,
+        IHttpClientFactory httpClientFactory,
+        ILoggerFactory loggerFactory,
+        CancellationToken ct)
+    {
+        if (!Guid.TryParse(context.User.FindFirstValue("sub"), out Guid userId))
+            return Results.Unauthorized();
+
+        int transfersLimit = limit ?? DefaultTransfers;
+        if (transfersLimit is < 1 or > MaximumTransfers)
+        {
+            return Results.Problem(
+                statusCode: StatusCodes.Status400BadRequest,
+                title: "Недопустимое количество переводов.",
+                detail: $"Параметр limit должен быть от 1 до {MaximumTransfers}.");
+        }
+
+        ILogger logger = loggerFactory.CreateLogger("Bff.Transfers");
+        HttpClient client = httpClientFactory.CreateClient(PaymentsClientName);
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"transfers?limit={transfersLimit}");
+        request.Headers.Accept.ParseAdd("application/json");
+
+        string authorization = context.Request.Headers.Authorization.ToString();
+        if (!string.IsNullOrWhiteSpace(authorization))
+            request.Headers.TryAddWithoutValidation("Authorization", authorization);
+
+        string correlationId = context.Request.Headers[CorrelationIdMiddleware.HeaderName].ToString();
+        if (!string.IsNullOrWhiteSpace(correlationId))
+            request.Headers.TryAddWithoutValidation(CorrelationIdMiddleware.HeaderName, correlationId);
+
+        try
+        {
+            using HttpResponseMessage response = await client.SendAsync(request, ct);
+            if (!response.IsSuccessStatusCode)
+                throw new PaymentsUpstreamException(response.StatusCode);
+
+            PaymentTransferResult[] transfers = await response.Content.ReadFromJsonAsync<PaymentTransferResult[]>(cancellationToken: ct)
+                                                 ?? throw new JsonException("Payments вернул пустое тело ответа.");
+
+            return Results.Ok(new BffTransfersResult(transfers
+                .Select(transfer => new BffTransferResult(
+                    transfer.Id,
+                    transfer.FromUserId,
+                    transfer.ToUserId,
+                    transfer.Amount,
+                    transfer.Currency,
+                    transfer.Status,
+                    transfer.FailureCode,
+                    transfer.FailureMessage,
+                    transfer.CreatedAt,
+                    transfer.CompletedAt))
+                .ToArray()));
+        }
+        catch (PaymentsUpstreamException ex)
+        {
+            logger.LogWarning(ex, "Payments вернул неуспешный статус {StatusCode} для истории переводов", (int)ex.StatusCode);
+            return Results.Problem(
+                statusCode: StatusCodes.Status502BadGateway,
+                title: "Ошибка ответа сервиса переводов.",
+                detail: "Сервис переводов не смог обработать запрос.");
+        }
+        catch (JsonException ex)
+        {
+            logger.LogWarning(ex, "Payments вернул некорректный ответ для истории переводов");
+            return Results.Problem(
+                statusCode: StatusCodes.Status502BadGateway,
+                title: "Некорректный ответ сервиса переводов.",
+                detail: "Не удалось прочитать ответ сервиса переводов.");
+        }
+        catch (HttpRequestException ex)
+        {
+            logger.LogWarning(ex, "Сервис переводов недоступен для истории переводов");
+            return Results.Problem(
+                statusCode: StatusCodes.Status503ServiceUnavailable,
+                title: "Сервис переводов недоступен.",
+                detail: "Повторите запрос позже.");
+        }
+        catch (OperationCanceledException ex) when (!ct.IsCancellationRequested)
+        {
+            logger.LogWarning(ex, "Истекло время ожидания ответа сервиса переводов для истории переводов");
+            return Results.Problem(
+                statusCode: StatusCodes.Status503ServiceUnavailable,
+                title: "Сервис переводов не ответил вовремя.",
                 detail: "Повторите запрос позже.");
         }
     }
@@ -411,8 +552,29 @@ public static class BffEndpoints
         int TotalCount,
         int TotalPages);
 
+    private sealed record PaymentTransferResult(
+        Guid Id,
+        Guid FromUserId,
+        Guid ToUserId,
+        Guid? SourceWalletId,
+        Guid? HoldId,
+        decimal Amount,
+        string Currency,
+        string Status,
+        string? FailureCode,
+        string? FailureMessage,
+        DateTimeOffset CreatedAt,
+        DateTimeOffset UpdatedAt,
+        DateTimeOffset? CompletedAt);
+
     private sealed class WalletsUpstreamException(HttpStatusCode statusCode)
         : Exception($"Wallets вернул HTTP {(int)statusCode}.")
+    {
+        public HttpStatusCode StatusCode { get; } = statusCode;
+    }
+
+    private sealed class PaymentsUpstreamException(HttpStatusCode statusCode)
+        : Exception($"Payments вернул HTTP {(int)statusCode}.")
     {
         public HttpStatusCode StatusCode { get; } = statusCode;
     }
