@@ -9,6 +9,7 @@ using Otus.PaymentSystem.AspNetCore.Security;
 using Otus.PaymentSystem.Wallets.Application.Commands.CreateWallet;
 using Otus.PaymentSystem.Wallets.Host.Endpoints;
 using Otus.PaymentSystem.Wallets.Host.Middleware;
+using Otus.PaymentSystem.Wallets.Host.Swagger;
 using Otus.PaymentSystem.Wallets.Infrastructure;
 using Otus.PaymentSystem.Wallets.Infrastructure.Persistence;
 using Serilog;
@@ -47,6 +48,19 @@ builder.Services.AddSwaggerGen(options =>
         In = ParameterLocation.Header,
         Description = "JWT access token: Authorization: Bearer {token}"
     });
+    options.OperationFilter<SecurityRequirementOperationFilter>();
+
+    // В Development Execute из Swagger-UI бьёт в сам сервис: страница открыта на его
+    // порту, а запрос на другой порт браузер блокирует по CORS. Первым сервером
+    // Swagger-UI использует его по умолчанию.
+    if (builder.Environment.IsDevelopment())
+    {
+        options.AddServer(new OpenApiServer
+        {
+            Url = "http://localhost:5200",
+            Description = "Wallets (local, для Execute из Swagger)"
+        });
+    }
 
     options.AddServer(new OpenApiServer
     {

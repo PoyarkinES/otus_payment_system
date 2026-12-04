@@ -696,8 +696,13 @@ dotnet run --project src/Otus.PaymentSystem.Payments.Host --no-launch-profile --
 `otus`/`otus_dev_password_change_me` — из `.env` Identity), Wallets (5200, `otus_wallets`),
 Gateway (8080, конфиг уже указывает на localhost), Fraud-заглушка (5300, `%TEMP%\fraud-stub`,
 блок при amount ≥ 900).
-Swagger смотреть через Gateway: `http://localhost:8080/swagger` (в спеке server жёстко
-`localhost:8080`, а не 127.0.0.1 — иначе «Failed to fetch»).
+Swagger: у Gateway — `http://localhost:8080/swagger` (BFF-эндпоинты; открывать строго по
+`localhost:8080`, в спеке server жёстко `localhost:8080` — иначе «Failed to fetch»).
+У Identity/Wallets/Payments свои Swagger на 5100/5200/5301: в Development в спеку первым
+сервером добавлен собственный адрес сервиса, поэтому кнопка Execute работает прямо из
+браузера (запрос идёт на тот же порт, CORS не нужен). Второй сервер в выпадающем списке —
+Gateway (edge); в Production спека содержит только его, закоммиченные openapi/*.v1.json
+не меняются.
 
 Перегенерация OpenAPI (после изменения эндпоинтов, как в CI; из корня репозитория):
 ```bash
