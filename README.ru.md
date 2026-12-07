@@ -82,7 +82,7 @@
 - **Infrastructure** — персистентность, внешние сервисы (ссылается на `Domain`).
 - **Host** — ASP.NET Core Web API, wiring, middleware.
 
-`SharedKernel` — самостоятельное решение, на него ссылается каждый `*.Domain`-проект.
+`SharedKernel` — самостоятельное решение; каждый `*.Domain`-проект подключает его NuGet-пакетом (`Otus.PaymentSystem.SharedKernel`), а не проектом. Изменение в `Shared` доезжает до сервисов только через выпуск пакета и bump версии у потребителей.
 
 ## Bounded contexts и edge
 

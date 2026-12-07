@@ -77,7 +77,7 @@ Each context follows Clean Architecture with the following layers:
 - **Infrastructure** — persistence, external services (references `Domain`).
 - **Host** — ASP.NET Core Web API, wiring, middleware.
 
-`SharedKernel` is a standalone solution and is referenced by every `*.Domain` project.
+`SharedKernel` is a standalone solution; every `*.Domain` project consumes it as a NuGet package (`Otus.PaymentSystem.SharedKernel`), not as a project reference. A change there ships only through a package release and a version bump in consumers.
 
 ## Bounded contexts and the edge
 
