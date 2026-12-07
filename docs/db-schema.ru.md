@@ -179,7 +179,7 @@ erDiagram
 
 ### 2.4. `Outbox` ✅
 
-Таблица создана миграцией; фабрика/писатель и сериализация `Payload` — M4. Минимум:
+Таблица создана миграцией; писателя и сериализации ещё нет (M4W13). Целевое устройство — [ADR 0008](./adr/0008-outbox-and-event-contracts.md): `Id = EventId`, `EventType` = routing key, `Payload` = JSON записи события в camelCase, `OccurredAt` = `Timestamp`; частичный индекс `IX_Outbox_OccurredAt_Pending` по `PublishedAt IS NULL`. Минимум:
 
 | Колонка | Тип |
 |---|---|
@@ -258,7 +258,7 @@ erDiagram
 
 ### 3.3. `Outbox` ⬜
 
-Аналогично Wallets: `TransferCreated`, `TransferCompleted`, `TransferFailed`.
+Аналогично Wallets: `TransferCreated`, `TransferCompleted`, `TransferFailed`. Появится в M3W11 (#56) вместе с агрегатом `Transfer`; писатель и publisher — те же, что в Wallets ([ADR 0008](./adr/0008-outbox-and-event-contracts.md)).
 
 ```mermaid
 erDiagram

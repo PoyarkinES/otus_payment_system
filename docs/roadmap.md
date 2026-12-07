@@ -228,6 +228,7 @@ Rules:
 - Redis is added in M3 only for recipient validation.
 - Do not start Merchant Payments before Transfers and Fraud are done.
 - M4 can overlap with early M5 only after outbox is stable.
+- The Wallets outbox slice (Compose, topology, interceptor, publisher) can start before M3; the Payments outbox waits for #56 ([ADR 0008](./adr/0008-outbox-and-event-contracts.md)).
 
 ## 8. Definition of Done
 

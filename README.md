@@ -135,7 +135,7 @@ Folder map, commands and what to do after an API change: [Client/README.md](./Cl
 |---|---|
 | M0 (October 2026) | Scaffold, docs, Identity MVP — **actuals** |
 | M1 (November 2026) | API Gateway/BFF, PostgreSQL, refresh/logout, CI tests, Docker |
-| M2 (December 2026) | Wallets: `available`/`held`, top-up/withdraw, holds, history, optimistic locking |
+| M2 (December 2026) | Wallets: `available`/`held`, top-up/withdraw, holds, history, optimistic locking — **done** (closed 27.11.2026) |
 | M3 (January 2027) | Transfers: idempotency, Redis recipient cache, hold/confirm/release, audit, outbox |
 | M4 (February 2027) | RabbitMQ, Audit Service, Notifications Service |
 | M5 (March 2027) | Fraud: limits, velocity, fallback, blacklist, risk scoring |

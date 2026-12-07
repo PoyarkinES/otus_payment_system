@@ -144,7 +144,7 @@ npm run dev:mocks    # то же без бэка, на моках
 |---|---|
 | M0 (октябрь 2026) | Каркас, документация, Identity MVP — **факт** |
 | M1 (ноябрь 2026) | API Gateway/BFF, PostgreSQL, refresh/logout, CI-тесты, Docker — **факт** |
-| M2 (декабрь 2026) | Wallets: `available`/`held`, пополнение/списание, holds, история, optimistic locking |
+| M2 (декабрь 2026) | Wallets: `available`/`held`, пополнение/списание, holds, история, optimistic locking — **факт** (закрыт 27.11.2026) |
 | M3 (январь 2027) | Transfers: идемпотентность, Redis-кэш получателя, hold/confirm/release, аудит, outbox |
 | M4 (февраль 2027) | RabbitMQ, Audit Service, Notifications Service |
 | M5 (март 2027) | Fraud: лимиты, velocity, fallback, blacklist, risk scoring |

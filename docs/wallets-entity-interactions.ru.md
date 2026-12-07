@@ -61,7 +61,7 @@ classDiagram
     }
     Wallet "1" *-- "0..*" Hold : _holds
     Wallet "1" *-- "0..*" WalletTransaction : _transactions
-    Wallet ..> Outbox : события (M4)
+    Wallet ..> Outbox : события (M4W13, ADR 0008)
 ```
 
 Правила границы:
@@ -70,7 +70,7 @@ classDiagram
 2. `Hold` и `WalletTransaction` создаются только методами `Wallet`. Их конструкторы `internal`/`private`.
 3. `Hold` не хранит валюту: она всегда равна валюте кошелька.
 4. `WalletTransaction` не редактируется и не удаляется: это append-only ledger.
-5. `Outbox` не создаётся доменом напрямую: в M4 его будет писать application/infrastructure-слой в той же транзакции, что и `SaveChanges`.
+5. `Outbox` не создаётся доменом напрямую: строку пишет `OutboxSaveChangesInterceptor` в Infrastructure — в той же транзакции, что и `SaveChanges`, а `DomainEvents` очищаются после успешного commit ([ADR 0008](./adr/0008-outbox-and-event-contracts.md)).
 
 ## 3. Кто инициализирует сущности
 
@@ -79,7 +79,7 @@ classDiagram
 | `Wallet` | `Wallet.Create(userId, currency)` | `CreateWalletCommandHandler` (целевой) | EF Core — через `private Wallet()` при материализации | `new Wallet(...)` вне `Domain` |
 | `Hold` | `Wallet.PlaceHold(transferId, amount, userId)` | `PlaceHoldCommandHandler` / Payments ACL (целевые) | EF Core — через `private Hold()` | `new Hold(...)` вне `Domain`; создание `Hold` в handler'е |
 | `WalletTransaction` | `Wallet.AddTransaction(...)` (private) | Только методы `Wallet`: `Deposit`, `Withdraw`, `ConfirmHold`, `ReceiveTransfer` | EF Core — через `private WalletTransaction()` | Создание в handler'е/репозитории; редактирование записей |
-| `Outbox` | фабрика/писатель outbox (M4) | Application/Infrastructure (M4) | EF Core — при чтении | Создание из домена напрямую |
+| `Outbox` | `OutboxSaveChangesInterceptor` внутри `WalletsDbContext.SaveChangesAsync` (M4W13) | Infrastructure/DI | EF Core — при чтении | Создание из домена или handler'а; публикация события из handler'а |
 | `Currency` | `Currency.Create(value)`, `Currency.Rub` | Handler/`Wallet.Create` | — | `new Currency(...)` (конструктор private) |
 | `Money` | `Money.Create(amount, currency)`, `Money.Zero(currency)` | Handler/`Wallet` | — | `new Money(...)` (конструктор private) |
 | `WalletsDbContext` | DI: `AddDbContext<WalletsDbContext>` | Host/DI | Тесты — через `new` с `DbContextOptions` | Создание в handler'е вручную |
@@ -122,7 +122,7 @@ flowchart LR
 | Handler | `Wallet.ReceiveTransfer` | Зачисление получателю | `Available += amount`; `WalletTransaction(TransferIn)`; `BalanceTransferredIn` |
 | Handler | `IWalletRepository.SaveChangesAsync` | После команды | `UPDATE/INSERT`; проверка `Version` |
 | EF Core | `private Wallet()`, `private Hold()`, `private WalletTransaction()` | Материализация из БД | Инварианты **не** выполняются; поля заполняются из колонок |
-| Outbox dispatcher (M4) | `Wallet.ClearDomainEvents` | После записи outbox | Очистка `DomainEvents` |
+| `OutboxSaveChangesInterceptor` (M4W13) | `Wallet.ClearDomainEvents` | После успешного `SaveChanges` | Строки `Outbox` добавлены в той же транзакции; `DomainEvents` очищены |
 | Payments | `POST /api/wallets/holds` и т.д. | M3 | Создаёт/подтверждает/снимает hold через API Wallets |
 
 ### 4.3. Что handler НЕ делает
@@ -362,10 +362,10 @@ services.AddMediatR(cfg => cfg.RegisterServicesFromAssemblyContaining<CreateWall
 
 Открытые вопросы после миграции:
 
-1. Wallets отсутствует в основном compose-стеке; локально нужны адреса и строка подключения из окружения.
+1. Outbox: таблица и `DbSet` есть, писателя и publisher'а нет — реализация M4W13 по [ADR 0008](./adr/0008-outbox-and-event-contracts.md).
 2. `TimeProvider` не введён; доменные timestamp создаются текущим временем.
-3. Outbox publisher и публикация событий остаются будущей работой.
-4. `Freeze`/`Unfreeze`/`Close` не реализованы.
+3. Публикация событий в RabbitMQ остаётся будущей работой; события холдов не публикуются по дизайну.
+4. `Freeze`/`Unfreeze`/`Close` не реализованы; `wallet.frozen`/`wallet.closed` не поднимаются.
 5. Сервисная аутентификация Payments → Wallets остаётся отдельным security-долгом; Gateway BFF использует пользовательский JWT.
 
 ## 11. Чек-лист для ревью M2W5
