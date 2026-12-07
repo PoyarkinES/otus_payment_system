@@ -42,9 +42,15 @@ Wallets-срез реализуем до M3, Payments — после #56.
    на сохранённых агрегатах. Если `SaveChanges` упал, события остаются в агрегате и будут
    записаны следующей попыткой — «полу-outbox» невозможен.
 
-В `SharedKernel` добавляется маркерный интерфейс `IHasDomainEvents`
-(`IReadOnlyCollection<IDomainEvent> DomainEvents`, `void ClearDomainEvents()`); `Wallet` его
-реализует — новых членов у агрегата не появляется.
+Маркерный интерфейс `IHasDomainEvents` (`IReadOnlyCollection<IDomainEvent> DomainEvents`,
+`void ClearDomainEvents()`) добавляется в `SharedKernel`; `Wallet` его реализует — новых членов
+у агрегата не появляется.
+
+`Shared` подключается к сервисам NuGet-пакетом из GitHub Packages, а не проектом, поэтому
+интерфейс попадает в Wallets только с новым выпуском: **`SharedKernel`/`AspNetCore` 1.1.0**
+(minor — новый публичный тип), тег `shared-v1.1.0`, затем `./scripts/bump-shared.ps1 -Version 1.1.0`
+и PR потребителей. Сборка `Shared.sln` сама по себе ничего не меняет: `Wallets.Domain` продолжит
+восстанавливать 1.0.2, где этого типа нет.
 
 Маппинг события в строку — единственное место, где живёт сериализация:
 
@@ -111,9 +117,14 @@ Notifications — `SentMessages (EventId, Channel) UNIQUE`.
   требует агрегата `Transfer` из M3W11 (#56) — до него у неё нет источника событий.
 - Audit (#59) и Notifications (#60) можно поднимать на событиях Wallets, но их полный DoD
   с переводами закрывается после M3.
+- **Предусловие:** выпуск `Shared` 1.1.0 (тег `shared-v1.1.0` + `bump-shared.ps1`) — без него
+  `Wallet : IHasDomainEvents` не компилируется.
 
 ## Следствия
 
+- M4W13 начинается не с кода Wallets, а с выпуска `Shared` 1.1.0: merge интерфейса → тег →
+  публикация → bump потребителей. Обратный порядок (bump до публикации) ломает restore во всех
+  девяти проектах-потребителях.
 - Один механизм на все сервисы: новый агрегат получает outbox, реализовав `IHasDomainEvents`,
   без правок handler'ов.
 - Тесты: unit — на interceptor с `InMemory`/SQLite; integration — на PostgreSQL: `SaveChanges`
