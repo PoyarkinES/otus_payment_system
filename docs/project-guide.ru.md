@@ -1,6 +1,6 @@
 # Otus Payment System — путеводитель по проекту
 
-> **Статус:** актуально на 22.11.2026. Это навигационный документ, а не замена архитектуре и схеме БД.
+> **Статус:** актуально на 07.12.2026. Это навигационный документ, а не замена архитектуре и схеме БД.
 >
 > **Зачем он нужен:** перед началом issue быстро ответить на вопросы «в каком сервисе делать», «какие сущности и поля», «где строка подключения», «кто кого вызывает», «какие тесты и docs обновить».
 >
@@ -35,7 +35,7 @@
 | Контекст | Папка | Роль | Статус | БД | Host |
 |---|---|---|---|---|---|
 | Identity | `Identity/` | upstream: пользователи, JWT, refresh | ✅ M1 | PostgreSQL | ✅ `Identity.Host` |
-| Wallets | `Wallets/` | supporting: балансы, холды, ledger | 🟡 M2 | PostgreSQL | ✅ `Wallets.Host` |
+| Wallets | `Wallets/` | supporting: балансы, холды, ledger | ✅ M2 (закрыт 27.11.2026) | PostgreSQL | ✅ `Wallets.Host` |
 | Payments | `Payments/` | core: жизненный цикл перевода | ⚪ каркас | PostgreSQL (план) | ⚪ нет |
 | Fraud | `Fraud/` | supporting: правила, fallback | ⚪ каркас | PostgreSQL (план) | ⚪ нет |
 | Notifications | `Notifications/` | downstream: email/push | ⚪ каркас | PostgreSQL (план) | ⚪ нет |
