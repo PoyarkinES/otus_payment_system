@@ -72,7 +72,7 @@ Gateway → PostgreSQL → Wallets → Transfers → Outbox/RabbitMQ → Audit/N
 |---|---|---|---|---|
 | **M0** | 5–30 октября 2026 | Bootstrap, документация, Identity MVP | [#39](https://github.com/PoyarkinES/otus_payment_system/issues/39) | Identity готов; PostgreSQL и Gateway перенесены в M1 |
 | **M1** | 2–29 ноября 2026 | Edge & Foundation: Gateway/BFF, PostgreSQL, Identity hardening | [#40](https://github.com/PoyarkinES/otus_payment_system/issues/40) | Фронтенд ходит в одну точку; Identity в PostgreSQL; refresh/logout; CI с тестами |
-| **M2** | 30 ноября — 27 декабря 2026 | Wallets: кошельки, холды, балансовые операции | [#41](https://github.com/PoyarkinES/otus_payment_system/issues/41) | `available`/`held`, пополнение/списание, hold/confirm/release, история, optimistic locking |
+| **M2** | 30 ноября — 27 декабря 2026 | Wallets: кошельки, холды, балансовые операции | [#41](https://github.com/PoyarkinES/otus_payment_system/issues/41) | `available`/`held`, пополнение/списание, hold/confirm/release, история, optimistic locking. **Закрыт 27.11.2026 (досрочно).** |
 | **M3** | 28 декабря 2026 — 24 января 2027 | Transfers: идемпотентность, Redis, hold, Fraud sync | [#42](https://github.com/PoyarkinES/otus_payment_system/issues/42) | Безопасный перевод wallet-to-wallet + `Confirming` + аудит + outbox |
 | **M4** | 25 января — 21 февраля 2027 | Async: RabbitMQ, Audit, Notifications | [#43](https://github.com/PoyarkinES/otus_payment_system/issues/43) | События Payments/Wallets доходят до Audit и Notifications, at-least-once, retry/DLQ |
 | **M5** | 22 февраля — 21 марта 2027 | Fraud: правила, fallback, алерты | [#44](https://github.com/PoyarkinES/otus_payment_system/issues/44) | Sync-блокировка до confirm + fallback при недоступности Fraud |
@@ -199,10 +199,12 @@ Gateway → PostgreSQL → Wallets → Transfers → Outbox/RabbitMQ → Audit/N
 | W15 | 8–14 февраля | Notifications: шаблоны, email-stub, retry/DLQ, email через Identity | [#60](https://github.com/PoyarkinES/otus_payment_system/issues/60) |
 | W16 | 15–21 февраля | Resilience, observability, event-flow тесты, ретро | [#61](https://github.com/PoyarkinES/otus_payment_system/issues/61) |
 
+**Порядок:** W13 начинается с Wallets-среза — RabbitMQ в Compose, топология, `SaveChangesInterceptor`, publisher ([ADR 0008](./adr/0008-outbox-and-event-contracts.md)); он не зависит от M3 и разблокирует #59/#60. Payments-часть W13 (outbox `Transfer*`) требует #56.
+
 **Exit criteria**
 
 - [ ] RabbitMQ в Docker Compose; `TransferCreated`/`TransferCompleted`/`TransferFailed` публикуются из outbox.
-- [ ] `WalletCredited`/`WalletDebited` публикуются из outbox Wallets.
+- [ ] `WalletCreated`/`BalanceDeposited`/`BalanceWithdrawn`/`BalanceTransferredIn`/`BalanceTransferredOut` публикуются из outbox Wallets (имена — как в коде, [ADR 0008](./adr/0008-outbox-and-event-contracts.md)).
 - [ ] Audit пишет неизменяемый журнал (`eventId` UNIQUE) и отдаёт admin API.
 - [ ] Notifications отправляет transfer/wallet-уведомления через email-stub; email получателя берётся из Identity.
 - [ ] At-least-once: повторная доставка не создаёт дубль; retry/DLQ работают.
