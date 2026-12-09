@@ -114,5 +114,19 @@ services:
       retries: 10
       start_period: 20s
 
+  client:
+    image: ghcr.io/poyarkines/otus-payment-system-client:latest
+    pull_policy: always
+    restart: unless-stopped
+    depends_on:
+      gateway:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+
 volumes:
   identity-db:
