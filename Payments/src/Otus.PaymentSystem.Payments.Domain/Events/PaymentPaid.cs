@@ -1,4 +1,4 @@
-﻿using Otus.PaymentSystem.SharedKernel.Events;
+using Otus.PaymentSystem.SharedKernel.Events;
 
 namespace Otus.PaymentSystem.Payments.Domain.Events;
 

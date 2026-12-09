@@ -25,6 +25,8 @@ jobs:
             dockerfile: Gateway/Dockerfile
           - image: otus-payment-system-wallets
             dockerfile: Wallets/Dockerfile
+          - image: otus-payment-system-payments
+            dockerfile: Payments/Dockerfile
 
     steps:
       - name: Check out repository

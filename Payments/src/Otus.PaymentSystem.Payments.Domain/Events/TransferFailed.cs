@@ -1,9 +1,10 @@
-﻿using Otus.PaymentSystem.SharedKernel.Events;
+using Otus.PaymentSystem.SharedKernel.Events;
 
 namespace Otus.PaymentSystem.Payments.Domain.Events;
 
 public record TransferFailed(
     Guid TransferId,
+    string ErrorCode,
     string ErrorMessage,
     DateTimeOffset Timestamp
 ) : IApplicationEvent

@@ -294,6 +294,46 @@ jobs:
           kill $server || true
           git diff --exit-code -- openapi
 
+  openapi-payments-drift:
+    name: OpenAPI payments drift
+    runs-on: ubuntu-latest
+
+    env:
+      NuGetPackageSourceCredentials_github: "Username=${{ github.actor }};Password=${{ secrets.GITHUB_TOKEN }};ValidAuthenticationTypes=Basic"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build Payments Host
+        run: dotnet build Payments/src/Otus.PaymentSystem.Payments.Host/Otus.PaymentSystem.Payments.Host.csproj --configuration Release
+
+      - name: Export and compare OpenAPI
+        env:
+          ASPNETCORE_ENVIRONMENT: Production
+          Swagger__Enabled: "true"
+          ConnectionStrings__PaymentsDb: "Host=localhost;Database=otus_payments;Username=otus;Password=otus"
+        run: |
+          # Identity/Fraud в джобе нет: Payments стартует с предупреждением про
+          # недоступный JWKS, это ожидаемо и на генерацию спеки не влияет.
+          dotnet run --project Payments/src/Otus.PaymentSystem.Payments.Host --configuration Release --no-build --no-launch-profile --urls http://127.0.0.1:5301 &
+          server=$!
+          spec=$(mktemp)
+          for i in $(seq 1 90); do
+            if curl -sf http://127.0.0.1:5301/swagger/v1/swagger.json -o "$spec"; then
+              mv "$spec" openapi/payments.v1.json
+              break
+            fi
+            sleep 1
+          done
+          kill $server || true
+          git diff --exit-code -- openapi
+
   test:
     name: Test (${{ matrix.name }})
     runs-on: ubuntu-latest
@@ -315,6 +355,9 @@ jobs:
           - name: Wallets
             solution: Wallets/Otus.PaymentSystem.Wallets.sln
             filter: "FullyQualifiedName!~Postgres & FullyQualifiedName!~IntegrationTests"
+          - name: Payments
+            solution: Payments/Otus.PaymentSystem.Payments.sln
+            filter: ""
 
     env:
       NuGetPackageSourceCredentials_github: "Username=${{ github.actor }};Password=${{ secrets.GITHUB_TOKEN }};ValidAuthenticationTypes=Basic"
@@ -371,6 +414,9 @@ jobs:
           - name: Gateway
             dockerfile: Gateway/Dockerfile
             tag: otus-gateway:ci
+          - name: Payments
+            dockerfile: Payments/Dockerfile
+            tag: otus-payments:ci
 
     steps:
       - name: Checkout
