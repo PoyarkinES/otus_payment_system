@@ -19,3 +19,4 @@ export * from './refreshRequest';
 export * from './registerRequest';
 export * from './registerResult';
 export * from './updateProfileRequest';
+export * from './userEligibilityResponse';
