@@ -182,6 +182,9 @@ app.MapGet("/.well-known/jwks.json", (IdentitySigningKey keys) => Results.Json(n
 // /users/me, /users/{id}/block, /users/{id}/unblock
 app.MapUsersEndpoints();
 
+// /internal/users/{id}/eligibility — проверка получателя для Payments (без PII)
+app.MapEligibilityEndpoints();
+
 // Seed dev-админа: в Development создаём/повышаем пользователя из конфига (Seed:Admin).
 if (app.Environment.IsDevelopment())
 {

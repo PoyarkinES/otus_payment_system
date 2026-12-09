@@ -178,12 +178,12 @@ Gateway → PostgreSQL → Wallets → Transfers → Outbox/RabbitMQ → Audit/N
 
 **Exit criteria**
 
-- [ ] Порядок строгий: Idempotency-Key → валидация получателя → создание → hold.
-- [ ] Redis-кэш `user:{id}` (TTL 60s/10s) и `GET /users/{id}` при cache miss.
-- [ ] Fraud вызывается синхронно; `Approve` → confirm, `Block` → release.
-- [ ] При неизвестном результате confirm перевод уходит в `Confirming`, а не `Failed`.
-- [ ] Повторный запрос с тем же ключом возвращает сохранённый результат.
-- [ ] `TransferCompleted`/`TransferFailed` пишутся в outbox атомарно с Transfer.
+- [x] Порядок строгий: Idempotency-Key → валидация получателя → создание → hold.
+- [x] Redis-кэш `user:{id}` (TTL 60s/10s) и `GET /users/{id}` при cache miss.
+- [x] Fraud вызывается синхронно; `Approve` → confirm, `Block` → release.
+- [x] При неизвестном результате confirm перевод уходит в `Confirming`, а не `Failed`.
+- [x] Повторный запрос с тем же ключом возвращает сохранённый результат.
+- [x] `TransferCompleted`/`TransferFailed` пишутся в outbox атомарно с Transfer.
 - [ ] E2E через Gateway: register → wallet → top-up → transfer → history.
 
 **Известное ограничение MVP:** watchdog для зависших холдов и reconciliation для `Confirming` не реализуются; это ручная сверка (см. architecture.ru.md, раздел 9).

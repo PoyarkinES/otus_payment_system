@@ -17,5 +17,40 @@ services:
       timeout: 5s
       retries: 5
 
+  # Отдельная БД сервиса Payments: сервисы не ходят в чужие схемы.
+  payments-postgres:
+    image: postgres:17
+    container_name: otus-payments-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${PAYMENTS_POSTGRES_DB}
+      POSTGRES_USER: ${PAYMENTS_POSTGRES_USER}
+      POSTGRES_PASSWORD: ${PAYMENTS_POSTGRES_PASSWORD}
+    ports:
+      - "5434:5432"
+    volumes:
+      - payments-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PAYMENTS_POSTGRES_USER} -d ${PAYMENTS_POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7
+    container_name: otus-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
 volumes:
   postgres-data:
+  payments-postgres-data:
+  redis-data:
