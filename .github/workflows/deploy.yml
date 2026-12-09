@@ -1,0 +1,29 @@
+name: Deploy stand
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["Publish container images"]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    steps:
+      - name: Deploy over SSH
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          script: |
+            set -e
+            cd /opt/otus
+            git pull --ff-only
+            docker compose pull
+            docker compose up -d
+            docker compose ps
