@@ -54,4 +54,3 @@ jobs:
           build-args: |
             NUGET_USERNAME=${{ github.actor }}
             VITE_API_BASE_URL=https://62.113.102.140.nip.io
-            NUGET_USERNAME=${{ github.actor }}
