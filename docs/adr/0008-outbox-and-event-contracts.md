@@ -58,7 +58,9 @@ Wallets-срез реализуем до M3, Payments — после #56.
 |---|---|
 | `Id` | `IApplicationEvent.EventId` — он же AMQP `MessageId` и ключ дедупликации у потребителей |
 | `EventType` | `IApplicationEvent.RoutingKey` (например, `wallet.balance.deposited`) — сразу пригоден как routing key |
-| `Payload` | JSON записи события (`System.Text.Json`, camelCase): `eventId`, `timestamp`, `correlationId`, `causationId` и поля события |
+| `EventName` | CLR-имя фактического типа события — значение заголовка AMQP `event-type` |
+| `CorrelationId` | `IApplicationEvent.CorrelationId` — значение заголовка AMQP `correlation-id` |
+| `Payload` | JSON самого события (`System.Text.Json`, camelCase), без внешнего envelope; включает общие поля `eventId`, `timestamp`, `correlationId`, `causationId`, `contextName`, `routingKey` и поля конкретного события |
 | `OccurredAt` | `IApplicationEvent.Timestamp` |
 | `PublishedAt` | `NULL` до успешной публикации |
 
@@ -72,14 +74,16 @@ Wallets-срез реализуем до M3, Payments — после #56.
 Отдельных integration-DTO в MVP нет: публикуется та же запись, что поднял агрегат, с тем же
 именем. Канонические имена — из кода:
 
-| Событие | Routing key | Когда |
-|---|---|---|
-| `WalletCreated` | `wallet.created` | создание кошелька |
-| `BalanceDeposited` | `wallet.balance.deposited` | пополнение |
-| `BalanceWithdrawn` | `wallet.balance.withdrawn` | списание |
-| `BalanceTransferredOut` | `wallet.balance.transferred.out` | `confirm` — списание у отправителя |
-| `BalanceTransferredIn` | `wallet.balance.transferred.in` | `confirm` — зачисление получателю |
-| `WalletFrozen` / `WalletClosed` | `wallet.frozen` / `wallet.closed` | модель есть, в MVP не поднимаются |
+| Событие | Routing key | Когда | Поля события |
+|---|---|---|---|
+| `WalletCreated` | `wallet.created` | создание кошелька | `WalletId` (Guid), `UserId` (Guid), `Currency` (string), `Timestamp` (DateTimeOffset) |
+| `BalanceDeposited` | `wallet.balance.deposited` | пополнение | `WalletId` (Guid), `Amount` (decimal), `Currency` (string), `OperationId` (Guid), `Timestamp` (DateTimeOffset) |
+| `BalanceWithdrawn` | `wallet.balance.withdrawn` | списание | `WalletId` (Guid), `Amount` (decimal), `Currency` (string), `OperationId` (Guid), `Timestamp` (DateTimeOffset) |
+| `BalanceTransferredOut` | `wallet.balance.transferred.out` | `confirm` — списание у отправителя | `WalletId` (Guid), `Amount` (decimal), `Currency` (string), `TransferId` (Guid), `Timestamp` (DateTimeOffset) |
+| `BalanceTransferredIn` | `wallet.balance.transferred.in` | `confirm` — зачисление получателю | `WalletId` (Guid), `Amount` (decimal), `Currency` (string), `TransferId` (Guid), `Timestamp` (DateTimeOffset) |
+| `WalletFrozen` / `WalletClosed` | `wallet.frozen` / `wallet.closed` | модель есть, в MVP не поднимаются | — |
+
+Общая часть `IApplicationEvent` также содержит `EventId`, `Timestamp`, `CorrelationId`, `CausationId`, `ContextName` и `RoutingKey`. В JSON свойства сериализуются в camelCase; в Outbox `EventName` и `CorrelationId` хранятся отдельно, чтобы publisher мог выставить диагностические заголовки без разбора payload.
 
 `WalletCredited` / `WalletDebited` из DoD #58 и #60 — это обобщающие слова, а не имена типов.
 Их следует читать как `BalanceDeposited` / `BalanceWithdrawn`, а «после confirm» — как
@@ -93,21 +97,22 @@ Wallets-срез реализуем до M3, Payments — после #56.
 
 `OutboxPublisher` (Host Wallets, позже Payments) — `BackgroundService`:
 
-1. Взять пачку неопубликованных строк (`PublishedAt IS NULL`) в порядке `OccurredAt`,
-   с `FOR UPDATE SKIP LOCKED`, чтобы несколько инстансов не мешали друг другу.
-2. Опубликовать в topic exchange `otus.wallets` с routing key = `EventType`,
+1. В транзакции взять пачку неопубликованных строк (`PublishedAt IS NULL`) в порядке `OccurredAt`
+   с `FOR UPDATE SKIP LOCKED`, затем сразу закоммитить выборку — блокировки не удерживаются
+   во время ожидания подтверждений брокера.
+2. Опубликовать в topic exchange `otus.wallets` с обязательной маршрутизацией (`mandatory`), routing key = `EventType`,
    `MessageId` = `Id`, `ContentType` = `application/json`; заголовки — `event-type` (имя типа
    для диагностики), `occurred-at`, `correlation-id`.
-3. Отметить `PublishedAt` отдельной транзакцией после подтверждения брокера.
+3. Отметить `PublishedAt` после подтверждения брокера отдельным `UPDATE`.
 4. При ошибке — retry с backoff, строка остаётся неопубликованной; порядок между событиями
    не гарантируется.
 
-Падение между publish и `PublishedAt` даёт дубль — это осознанный at-least-once.
-Потребители дедуплицируют по `eventId`: Audit — `Events.EventId UNIQUE`,
-Notifications — `SentMessages (EventId, Channel) UNIQUE`.
+Поскольку выборка коммитится до публикации, несколько одновременно работающих publisher-инстансов
+могут выбрать одну и ту же ещё не отмеченную пачку. Падение между publish и `PublishedAt` также
+даёт дубль — это осознанный at-least-once. Потребители дедуплицируют по стабильному `eventId`:
+Audit — `Events.EventId UNIQUE`, Notifications — `SentMessages (EventId, Channel) UNIQUE`.
 
-Для выборки добавляется частичный индекс `IX_Outbox_OccurredAt_Pending`
-(`WHERE PublishedAt IS NULL`) — миграция в M4W13.
+Миграция `AddOutboxMetadata` добавляет к `Outbox` обязательные колонки `EventName` и `CorrelationId`, а также частичный индекс `IX_Outbox_OccurredAt_Pending` по `OccurredAt` с условием `WHERE "PublishedAt" IS NULL`. Миграция сгенерирована, но ещё не применена к базе; до её применения фактическая схема может не содержать этих колонок и индекса.
 
 ### 4. Границы этапа
 
@@ -136,6 +141,10 @@ Notifications — `SentMessages (EventId, Channel) UNIQUE`.
   Имя типа уходит в заголовок `event-type` для диагностики.
 - При появлении второго потребителя с другой формой (merchant webhooks, M6) вводим
   `Shared.Contracts` с явными DTO и версионированием; до этого — один-в-один.
+- Транспорт не покрыт автотестами: брокера нет на машинах разработчиков и в CI. Интерцептор
+  и `OutboxPublisher` проверяются через фейковый `IIntegrationEventPublisher`, а реальная
+  публикация — ручным smoke на стенде ([demo-m4.ru.md](../demo-m4.ru.md),
+  [testing-strategy.ru.md](../testing-strategy.ru.md), «Пробелы»).
 
 ## Альтернативы
 

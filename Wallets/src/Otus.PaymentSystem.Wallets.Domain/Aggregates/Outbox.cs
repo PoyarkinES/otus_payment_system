@@ -1,3 +1,4 @@
+using Otus.PaymentSystem.SharedKernel.Events;
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -7,6 +8,8 @@ namespace Otus.PaymentSystem.Wallets.Domain.Aggregates
     public class Outbox
     {
         public Guid Id { get; private set; }
+        public Guid CorrelationId { get; private set; }
+        public string EventName { get; private set; } = null!;
         public string EventType { get; private set; } = null!;
         public string Payload { get; private set; } = null!;
         public DateTimeOffset OccurredAt { get; private set; }
@@ -20,12 +23,16 @@ namespace Otus.PaymentSystem.Wallets.Domain.Aggregates
         /// </remarks>
         private Outbox() { }
 
-        private Outbox(string eventType, string payload)
+        public static Outbox Create(IApplicationEvent @event, string payload)
         {
-            Id = Guid.NewGuid();
-            EventType = eventType;
-            Payload = payload;
-            OccurredAt = DateTimeOffset.UtcNow;
+            return new Outbox {
+                Id = @event.EventId,
+                CorrelationId = @event.CorrelationId,
+                EventName = @event.GetType().Name,
+                EventType = @event.RoutingKey,
+                Payload = payload,
+                OccurredAt = @event.Timestamp
+            };
         }
     }
 }
