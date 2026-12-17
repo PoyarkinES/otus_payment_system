@@ -76,6 +76,29 @@ public class OutboxSaveChangesInterceptorTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task SaveChanges_Repeatedly_DoesNotDuplicateOutboxRecord()
+    {
+        var userId = Guid.NewGuid();
+
+        await using WalletsDbContext db = CreateDbContext();
+        var repo = new EfWalletRepository(db);
+
+        var wallet = Wallet.Create(userId, Currency.Rub);
+        WalletCreated walletCreatedEvent = Assert.IsType<WalletCreated>(
+            Assert.Single(wallet.DomainEvents));
+
+        await repo.AddAsync(wallet);
+        await repo.SaveChangesAsync();
+        await repo.SaveChangesAsync();
+
+        int outboxRecordCount = await db.Outbox
+            .AsNoTracking()
+            .CountAsync(record => record.Id == walletCreatedEvent.EventId);
+
+        Assert.Equal(1, outboxRecordCount);
+    }
+
+    [Fact]
     public async Task SaveChanges_AfterDeposit_CreatesOutboxRecordAndClearsDomainEvents()
     {
         var userId = Guid.NewGuid();
