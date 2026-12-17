@@ -354,7 +354,7 @@ services.AddMediatR(cfg => cfg.RegisterServicesFromAssemblyContaining<CreateWall
 | Слой | Состояние |
 |---|---|
 | Domain | `Wallet`, `Hold`, `WalletTransaction`, `Money`, `Currency`, события, ошибки — готовы |
-| Infrastructure | `WalletsDbContext` + 4 конфигурации + `AddWalletsInfrastructure` + `EfWalletRepository` + миграция `InitialWallets` |
+| Infrastructure | `WalletsDbContext` + конфигурации + `AddWalletsInfrastructure` + `EfWalletRepository` + миграции; outbox: `OutboxSaveChangesInterceptor`, `EfOutboxBatchStore`, `RabbitMqEventPublisher`, `OutboxPublisher` |
 | Application | `CreateWallet`/`GetWallet`, list/history queries, deposit/withdraw/hold commands, `IWalletRepository` и response DTO |
 | Host | `Program.cs`, `WalletsEndpoints`, список, история, deposit/withdraw/holds, middleware, JWT; HTTP-тесты в `Host.IntegrationTests` |
 | Gateway | YARP `/api/wallets/**` и BFF `/bff/wallets`; Gateway BFF покрыт unit/web и PostgreSQL E2E-тестами |
@@ -362,9 +362,9 @@ services.AddMediatR(cfg => cfg.RegisterServicesFromAssemblyContaining<CreateWall
 
 Открытые вопросы после миграции:
 
-1. Outbox: таблица и `DbSet` есть, писателя и publisher'а нет — реализация M4W13 по [ADR 0008](./adr/0008-outbox-and-event-contracts.md).
+1. Outbox реализован (M4W13, #169): запись — `OutboxSaveChangesInterceptor`, публикация — `OutboxPublisher`; транспорт проверяется стендовым smoke ([demo-m4.ru.md](./demo-m4.ru.md)).
 2. `TimeProvider` не введён; доменные timestamp создаются текущим временем.
-3. Публикация событий в RabbitMQ остаётся будущей работой; события холдов не публикуются по дизайну.
+3. Публикация событий в RabbitMQ реализована в M4W13; события холдов не публикуются по дизайну.
 4. `Freeze`/`Unfreeze`/`Close` не реализованы; `wallet.frozen`/`wallet.closed` не поднимаются.
 5. Сервисная аутентификация Payments → Wallets остаётся отдельным security-долгом; Gateway BFF использует пользовательский JWT.
 
