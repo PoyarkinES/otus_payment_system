@@ -169,7 +169,8 @@ Gateway → PostgreSQL → Wallets (+ holds) → Transfers (Redis, hold, Fraud s
 - **Проверенные Gateway-тесты:** 34 Host/unit/web и 11 E2E через in-process Wallets + PostgreSQL.
 - **CI** собирает решения, запускает тесты и проверяет OpenAPI drift; Gateway E2E проверены локально с `WALLETS_API_TEST_DB`.
 - **Веб-клиент (#82–#86):** авторизация, профиль, обзор кошельков и постраничная история, статус системы для администраторов и проверки в CI.
-- **Дальше:** Payments/Transfers и экраны пополнения и списания; RabbitMQ, Redis, Fraud и Merchant Payments остаются будущими этапами.
+- **События Wallets (M4W13, #169):** outbox и публикация в RabbitMQ реализованы; smoke на стенде — [docs/demo-m4.ru.md](./docs/demo-m4.ru.md).
+- **Дальше:** подключение Payments к Gateway и Compose, его outbox-publisher и интеграционные тесты; Redis на стенде, Fraud и Merchant Payments остаются будущими этапами.
 - **Post-1.0:** KYC/Onboarding (MongoDB + MinIO + gRPC), не блокирует 1.0.
 
 Актуальный статус и порядок задач — в pinned issue [#70](https://github.com/PoyarkinES/otus_payment_system/issues/70).

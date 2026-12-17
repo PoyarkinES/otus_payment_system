@@ -201,10 +201,12 @@ Gateway → PostgreSQL → Wallets → Transfers → Outbox/RabbitMQ → Audit/N
 
 **Порядок:** W13 начинается с Wallets-среза — RabbitMQ в Compose, топология, `SaveChangesInterceptor`, publisher ([ADR 0008](./adr/0008-outbox-and-event-contracts.md)); он не зависит от M3 и разблокирует #59/#60. Payments-часть W13 (outbox `Transfer*`) требует #56.
 
+**Статус:** Wallets-срез W13 закрыт 12.12.2026 (#169): outbox, publisher, RabbitMQ в Compose, smoke на стенде. Payments-часть W13 (публикация `Transfer*`) — открыта, после #56.
+
 **Exit criteria**
 
-- [ ] RabbitMQ в Docker Compose; `TransferCreated`/`TransferCompleted`/`TransferFailed` публикуются из outbox.
-- [ ] `WalletCreated`/`BalanceDeposited`/`BalanceWithdrawn`/`BalanceTransferredIn`/`BalanceTransferredOut` публикуются из outbox Wallets (имена — как в коде, [ADR 0008](./adr/0008-outbox-and-event-contracts.md)).
+- [ ] RabbitMQ в Docker Compose готово (#169); `TransferCreated`/`TransferCompleted`/`TransferFailed` публикуются из outbox — открыто, после #56.
+- [x] `WalletCreated`/`BalanceDeposited`/`BalanceWithdrawn`/`BalanceTransferredIn`/`BalanceTransferredOut` публикуются из outbox Wallets (имена — как в коде, [ADR 0008](./adr/0008-outbox-and-event-contracts.md)); закрыто #169.
 - [ ] Audit пишет неизменяемый журнал (`eventId` UNIQUE) и отдаёт admin API.
 - [ ] Notifications отправляет transfer/wallet-уведомления через email-stub; email получателя берётся из Identity.
 - [ ] At-least-once: повторная доставка не создаёт дубль; retry/DLQ работают.

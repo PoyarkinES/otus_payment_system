@@ -265,7 +265,7 @@ Postgres-тесты Identity запускаются с `IDENTITY_TEST_DB`; Walle
 | `Wallet` (aggregate root) | кошелёк | `Id`, `UserId`, `Currency`, `Available`, `Held`, `Status`, `Version`, timestamps | `Create`; `Available/Held ≥ 0`; одна валюта; `UNIQUE(UserId, Currency)`; `Version` — concurrency token |
 | `Hold` (внутри Wallet) | заморозка | `Id`, `WalletId`, `TransferId` (unique), `UserId`, `Amount`, `Status`, timestamps | `Active/Completed/Released/Expired`; создаётся только `PlaceHold` |
 | `WalletTransaction` (ledger) | история | `Id`, `WalletId`, `Type`, `Amount`, `Currency`, `BalanceBefore/After`, `ReferenceId`, `Description`, `CreatedAt` | append-only; `BalanceAfter = BalanceBefore ± Amount`; hold/release ledger не пишут |
-| `Outbox` | события (M4W13) | `Id`, `EventType` (routing key), `Payload`, `OccurredAt`, `PublishedAt` | пишет `SaveChangesInterceptor` в той же транзакции; publisher — M4W13 ([ADR 0008](./adr/0008-outbox-and-event-contracts.md)) |
+| `Outbox` | события (M4W13, реализовано) | `Id`, `EventType` (routing key), `EventName`, `CorrelationId`, `Payload`, `OccurredAt`, `PublishedAt` | пишет `OutboxSaveChangesInterceptor` в той же транзакции; публикует `OutboxPublisher` ([ADR 0008](./adr/0008-outbox-and-event-contracts.md)) |
 
 Подробно: [wallets-entity-interactions.ru.md](./wallets-entity-interactions.ru.md).
 
@@ -351,7 +351,7 @@ Postgres-тесты Identity запускаются с `IDENTITY_TEST_DB`; Walle
 | Публикует | События | Подписчики | Транспорт | Статус |
 |---|---|---|---|---|
 | Payments | `TransferCreated/Completed/Failed` | Notifications, Audit | RabbitMQ + outbox | ⚪ M4 |
-| Wallets | `WalletCreated`, `BalanceDeposited/Withdrawn/TransferredIn/Out` | Notifications, Audit | RabbitMQ + outbox | ⚪ M4 |
+| Wallets | `WalletCreated`, `BalanceDeposited/Withdrawn/TransferredIn/Out` | Notifications, Audit | RabbitMQ + outbox | ✅ публикация M4W13 (#169); consumer'ы — M4W14/15 |
 | Identity | в MVP не публикует | — | — | ✅ (осознанно) |
 
 События холдов не публикуются. Доставка at-least-once, потребители идемпотентны (дедупликация по `eventId`). Имена в таблице — канонические: `WalletCredited`/`WalletDebited` в текстах issue #58/#60 означают `BalanceDeposited`/`BalanceWithdrawn` ([ADR 0008](./adr/0008-outbox-and-event-contracts.md)).
@@ -516,20 +516,20 @@ Postgres-тесты Identity запускаются с `IDENTITY_TEST_DB`; Walle
 | Identity | ✅ M1 | поддержка; события в MVP не публикует |
 | Gateway/BFF | ✅ `/bff/me`, `/bff/health`, `/bff/wallets` | contract и Orval-клиент синхронизируются; UI-экран кошелька отдельно |
 | PostgreSQL + миграции | ✅ Identity + Wallets | миграции Wallets и CHECK-ограничения применены |
-| Wallets | ✅ M2 закрыт 27.11.2026: domain, Host, holds, ledger, список, BFF и UI | outbox writer/publisher — M4W13 ([ADR 0008](./adr/0008-outbox-and-event-contracts.md)); `Freeze/Unfreeze/Close` и `TimeProvider` — техдолг |
-| Payments | ⚪ каркас: только доменные события; `Transfer` — в не смерженной `feature/payments` | M3 (#54–#57) |
+| Wallets | ✅ M2 закрыт 27.11.2026; outbox и публикация событий — M4W13 (#169) | `Freeze/Unfreeze/Close` и `TimeProvider` — техдолг; события холдов не публикуются |
+| Payments | 🟡 сервис в `main` (#168): domain, application, host, EF; нет маршрута Gateway, compose и интеграционных тестов | M3 (#54–#57) |
 | Fraud | ⚪ каркас | M5 |
 | Notifications/Audit | ⚪ каркас | M4W14/W15 |
 | Web UI | ✅ вход, профиль, кошелёк, история, статус | переводы — после API M3 |
 
-Текущие пробелы (на 07.12.2026):
+Текущие пробелы (на 17.12.2026):
 
-1. В Wallets таблица `Outbox` есть, но писателя и publisher'а нет: `DomainEvents` копятся, `ClearDomainEvents` не вызывается нигде (`main` = `6bf0dd4`). Решение — [ADR 0008](./adr/0008-outbox-and-event-contracts.md), реализация — M4W13.
+1. Транспорт RabbitMQ не покрыт автотестами: запись outbox и цикл публикации проверяются на PostgreSQL, а реальная публикация — стендовым smoke ([demo-m4.ru.md](./demo-m4.ru.md)).
 2. `TimeProvider` и `Freeze/Unfreeze/Close` (`wallet.frozen`/`wallet.closed` не поднимаются) остаются будущими задачами.
 3. У Identity доменные события не публикуются и не очищаются; в MVP это осознанно (architecture.ru.md, 8.2).
 4. `User.Version` не concurrency token; гонки профиля возможны.
 5. Service-to-service auth отсутствует; `X-User-Id` доверяется внутри сети.
-6. Payments: агрегата `Transfer`, handler'ов и БД нет — M3 не начат, `main` не двигался с 27.11.2026.
+6. Payments: сервис реализован (#168), но не подключён к Gateway и не добавлен в compose; outbox-события не публикуются, интеграционных тестов нет — M3 не закрыт.
 
 Зависимости:
 

@@ -1,6 +1,6 @@
 # ADR 0008. Outbox: запись через SaveChangesInterceptor, контракт событий и публикация
 
-- **Статус:** Accepted (реализация — M4W13, #58; Payments-часть — после #56)
+- **Статус:** Implemented in M4W13 (#169); Payments-часть — после #56
 - **Дата:** 2026-12-07
 - **Контекст:** подготовка M4W13; `main` = `6bf0dd4`
 - **Связанные документы:** [architecture.ru.md](../architecture.ru.md) · [bounded-contexts.md](../bounded-contexts.md) · [wallets-entity-interactions.ru.md](../wallets-entity-interactions.ru.md) · [db-schema.ru.md](../db-schema.ru.md) · [ADR 0006](./0006-wallet-operations-idempotency.md) · [ADR 0007](./0007-wallet-holds.md)
