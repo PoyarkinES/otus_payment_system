@@ -46,6 +46,7 @@
 │   ├── Otus.PaymentSystem.Shared.sln
 │   ├── src/Otus.PaymentSystem.SharedKernel/
 │   ├── src/Otus.PaymentSystem.AspNetCore/   # единый ProblemDetails для Host-проектов
+│   ├── src/Otus.PaymentSystem.Messaging.RabbitMq/ # общий RabbitMQ-транспорт
 │   └── test/
 ├── Gateway/                     # API Gateway / BFF (edge, не bounded context)
 │   ├── Otus.PaymentSystem.Gateway.sln
