@@ -416,6 +416,9 @@ jobs:
           - name: Payments
             dockerfile: Payments/Dockerfile
             tag: otus-payments:ci
+          - name: FraudStub
+            dockerfile: FraudStub/Dockerfile
+            tag: otus-fraud-stub:ci
 
     steps:
       - name: Checkout

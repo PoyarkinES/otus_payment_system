@@ -98,7 +98,7 @@ See [ADR 0001](./docs/adr/0001-api-gateway.md).
 
 ## Compose demo stack
 
-`docker-compose.yml` runs PostgreSQL 17 and Identity, Wallets and Gateway. The three application images are public GHCR images on the mutable `latest` tag; Compose uses `pull_policy: always`, so `docker compose pull && up -d` picks up the newest build. The one-shot `wallets-db-bootstrap` service creates the separate `otus_wallets` database in the existing PostgreSQL instance; it is safe to run with a persistent volume and does not reset Identity data. Only Gateway is published on port `8080`.
+`docker-compose.yml` runs PostgreSQL 17, Redis, Identity, Wallets, Payments, Gateway and the Fraud stub. The five application images (`identity`, `wallets`, `payments`, `gateway`, `fraud-stub`) are public GHCR images on the mutable `latest` tag; Compose uses `pull_policy: always`, so `docker compose pull && up -d` picks up the newest build. The one-shot `wallets-db-bootstrap` and `payments-db-bootstrap` services create the separate `otus_wallets` and `otus_payments` databases in the existing PostgreSQL instance; they are safe to run with a persistent volume and do not reset existing data. Only Gateway is published on port `8080`; the services, Redis and databases stay on the Compose network.
 
 ```powershell
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
@@ -108,9 +108,9 @@ docker compose -f docker-compose.yml ps -a
 Invoke-RestMethod http://localhost:8080/bff/health | ConvertTo-Json
 ```
 
-The demo uses published images and does not build local code or require GitHub/NuGet tokens. Wallets migrations run at startup (`Database__AutoMigrate=true`). The full M2 flow is in [docs/demo-m2.en.md](./docs/demo-m2.en.md); the M1 Identity/Gateway walkthrough is currently available in [Russian](./docs/demo-m1.ru.md).
+The demo uses published images and does not build local code or require GitHub/NuGet tokens. Wallets and Payments migrations run at startup (`Database__AutoMigrate=true`). The `fraud` service is the `FraudStub/` stub: `POST /fraud/check` blocks transfers of 900 or more, and `GET /fraud/settings` returns `fallbackThreshold=900` for the Payments fallback mode; Redis is used only by Payments for the eligibility cache. The full M2 flow is in [docs/demo-m2.en.md](./docs/demo-m2.en.md); the M1 Identity/Gateway walkthrough is currently available in [Russian](./docs/demo-m1.ru.md).
 
-The manual image-publishing workflow verifies the published GHCR manifests and opens or updates a pull request with the new SHA tags in `docker-compose.yml`. CI is dispatched for that pull request; the demo stack picks up the images after review and merge.
+The manual image-publishing workflow builds Identity, Gateway, Wallets, Payments and the Fraud stub and updates their `latest` tag in GHCR. Compose with `pull_policy: always` picks it up on the next `pull/up`; no separate SHA-tag PR is needed.
 
 ## Web client
 

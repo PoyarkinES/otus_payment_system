@@ -656,8 +656,8 @@ HTTP-эндпоинт, а фоновый воркер, и его работа �
   integration-тестов Gateway требуют `WALLETS_API_TEST_DB` и гоняются в CI).
 - **CI** (`.github/workflows/ci.yml`): матрица сборок/тестов по сервисам, джобы
   `openapi-identity/gateway/payments-drift` (сверка спек), integration-тесты с Postgres-сервисом.
-- **E2E-стенд** (12+1 сценарий, `e2e.ps1` в `%TEMP%\fraud-stub` — локальная заглушка вне
-  репозитория): happy path (перевод 100 RUB → Completed, деньги у получателя), реплей того же
+- **E2E-стенд** (12+1 сценарий на локальном стенде с заглушкой `FraudStub/`): happy path
+  (перевод 100 RUB → Completed, деньги у получателя), реплей того же
   ключа, тот же ключ с другой суммой → 409, перевод самому себе → 400, без ключа → 400, без
   токена → 401, несуществующий получатель → 404, fraud-блок (≥ 900) → Failed/FraudBlocked,
   недостаточно средств → Failed/WalletHoldRejected, баланс отправителя сходится, история через
@@ -679,7 +679,9 @@ HTTP-эндпоинт, а фоновый воркер, и его работа �
 кэш), `Swagger:Enabled`, `Database:AutoMigrate` (true → миграции при старте).
 
 Локальный запуск (Docker: из корня репозитория `docker compose -f docker-compose.dev.yml up -d`
-даёт Postgres 5433/5434 и Redis 6379; сервисы — `dotnet run`):
+даёт Postgres 5433/5434 и Redis 6379; сервисы — `dotnet run`). В демо-стеке (`docker-compose.yml`)
+Payments поднимается готовым GHCR-образом вместе с Redis, заглушкой `fraud` и БД `otus_payments`
+(одноразовый `payments-db-bootstrap` создаёт её в общем PostgreSQL).
 
 ```bash
 # ВАЖНО: явно Development! Без launch-profile ASPNETCORE_ENVIRONMENT = Production,
@@ -694,8 +696,8 @@ dotnet run --project src/Otus.PaymentSystem.Payments.Host --no-launch-profile --
 
 Аналогично Identity (5100, `ConnectionStrings__IdentityDb` → 5433 `otus_identity`, юзер
 `otus`/`otus_dev_password_change_me` — из `.env` Identity), Wallets (5200, `otus_wallets`),
-Gateway (8080, конфиг уже указывает на localhost), Fraud-заглушка (5300, `%TEMP%\fraud-stub`,
-блок при amount ≥ 900).
+Gateway (8080, конфиг уже указывает на localhost), Fraud-заглушка (5300,
+`dotnet run --project FraudStub --urls http://localhost:5300`, блок при amount ≥ 900).
 Swagger: у Gateway — `http://localhost:8080/swagger` (BFF-эндпоинты; открывать строго по
 `localhost:8080`, в спеке server жёстко `localhost:8080` — иначе «Failed to fetch»).
 У Identity/Wallets/Payments свои Swagger на 5100/5200/5301: в Development в спеку первым
@@ -727,7 +729,7 @@ curl -sf http://127.0.0.1:5301/swagger/v1/swagger.json -o openapi/payments.v1.js
    сервис честно фиксирует неопределённость (`WalletConfirmUnknown`).
 4. **Только RUB**, сумма ≤ 4 знаков; у отправителя ищется только RUB-кошелёк.
 5. **Fraud-заглушка** — настоящий Fraud не реализован; контракт `POST /fraud/check` +
-   `GET /fraud/settings` — заглушка в `%TEMP%\fraud-stub` (вне репозитория).
+   `GET /fraud/settings` реализует заглушка `FraudStub/` (в демо-стеке — сервис `fraud`).
 6. **Нет сервисной аутентификации** — внутренние вызовы ходят с JWT пользователя
    (access token из запроса), внутренний эндпоинт Identity защищён тем же JWT.
 7. **Идемпотентность 24 ч** — записи `ExpiresAt` +24 ч; фоновой очистки истёкших записей нет.
