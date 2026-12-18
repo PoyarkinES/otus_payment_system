@@ -304,6 +304,8 @@ Conflict→409, остальное→500 в Development с деталями).
 | `test/Otus.PaymentSystem.Payments.Domain.Tests` | Guard'ы Transfer, Money, аудит-маппинг, идемпотентность (26 тестов) |
 | `test/Otus.PaymentSystem.Payments.Application.Tests` | Хендлер создания (все коды, реплеи, гонка на резервировании, атомарность `SaveCount`), оркестратор (все ветки fraud/hold/confirm/release, аудит+outbox), история (20 тестов) |
 | `test/Otus.PaymentSystem.Payments.Application.Tests/Fakes/InMemoryFakes.cs` | In-memory репозитории, `CountingUnitOfWork` (считает SaveChanges), `CapturingWorkChannel` |
+| `test/Otus.PaymentSystem.Payments.Infrastructure.Tests` | PostgreSQL-персистентность: EF-маппинг, миграции, сохранение `Transfer` + `Outbox` + `TransferAudit` + `IdempotencyKey` одной транзакцией, уникальность ключа идемпотентности, выборки истории/аудита/outbox (6 тестов, нужна БД `PAYMENTS_TEST_DB`) |
+| `test/Otus.PaymentSystem.Payments.Host.IntegrationTests` | HTTP-слой на реальной PostgreSQL с фейковыми Identity/Wallets/Fraud (`HttpMessageHandler`): создание перевода, happy path до `Completed`, недостаточно средств → `Failed/WalletHoldRejected`, fraud-блок → `Failed/FraudBlocked`, сбой confirm → `Confirming` и повтор, реплей идемпотентности, `GET /transfers/{id}` и история, аудит/outbox в БД (15 тестов, нужна БД `PAYMENTS_API_TEST_DB`) |
 
 ---
 
@@ -652,10 +654,28 @@ HTTP-эндпоинт, а фоновый воркер, и его работа �
 
 ## 14. Как это проверяется
 
-- **Unit-тесты:** `dotnet test` в `Payments/` (46 тестов), в `Gateway/` — unit-часть (46; 12
-  integration-тестов Gateway требуют `WALLETS_API_TEST_DB` и гоняются в CI).
-- **CI** (`.github/workflows/ci.yml`): матрица сборок/тестов по сервисам, джобы
-  `openapi-identity/gateway/payments-drift` (сверка спек), integration-тесты с Postgres-сервисом.
+- **Unit-тесты Payments:** `dotnet test Payments/Otus.PaymentSystem.Payments.sln --filter "FullyQualifiedName!~Postgres & FullyQualifiedName!~IntegrationTests"` — 46 тестов Domain/Application, без БД.
+- **PostgreSQL-тесты Payments** (реальная БД, фейковые внешние сервисы):
+  - `Infrastructure.Tests` — 6 тестов персистентности (нужна `PAYMENTS_TEST_DB`, например `otus_payments_test`);
+  - `Host.IntegrationTests` — 15 HTTP-тестов (нужна `PAYMENTS_API_TEST_DB`, например `otus_payments_api_test`).
+  Локально БД создаются в контейнере `otus-payments-postgres` (dev compose, порт 5434):
+  `docker exec otus-payments-postgres createdb -U postgres otus_payments_test` (и так же `otus_payments_api_test`),
+  затем `PAYMENTS_TEST_DB="Host=localhost;Port=5434;Database=otus_payments_test;Username=postgres;Password=..."` и
+  `PAYMENTS_API_TEST_DB="Host=localhost;Port=5434;Database=otus_payments_api_test;Username=postgres;Password=..."`,
+  после чего `dotnet test Payments/Otus.PaymentSystem.Payments.sln` без фильтра. Тесты `Postgres` и
+  `IntegrationTests` в unit-прогон не входят.
+- **Gateway:** unit-часть (`FullyQualifiedName!~IntegrationTests`), а в
+  `Gateway.Host.IntegrationTests` — 15 тестов на PostgreSQL, из них 3 сквозных transfers E2E через
+  Gateway с настоящими JWT Identity: регистрация → логин → кошелёк → пополнение → перевод →
+  `Completed` → повтор ключа идемпотентности → балансы → `/bff/transfers`, `/api/transfers`,
+  `/bff/wallets` → проверка `TransferAudit`/`Outbox` в БД Payments; недостаточно средств →
+  `Failed/WalletHoldRejected` и неизменный баланс; анонимные запросы → 401. Нужны
+  `IDENTITY_API_TEST_DB`, `WALLETS_API_TEST_DB`, `PAYMENTS_API_TEST_DB` (БД `*_api_test`).
+- **CI** (`.github/workflows/ci.yml`): матрица сборок по сервисам, джобы
+  `openapi-identity/gateway/payments-drift` (сверка спек), `identity-integration-tests`,
+  `wallets-integration-tests`, `payments-integration-tests` (Postgres 17 + `PAYMENTS_TEST_DB`/`PAYMENTS_API_TEST_DB`),
+  `gateway-e2e-tests` (создаёт `otus_identity_api_test` и `otus_payments_api_test` и гоняет весь
+  `Gateway.Host.IntegrationTests`).
 - **E2E-стенд** (12+1 сценарий на локальном стенде с заглушкой `FraudStub/`): happy path
   (перевод 100 RUB → Completed, деньги у получателя), реплей того же
   ключа, тот же ключ с другой суммой → 409, перевод самому себе → 400, без ключа → 400, без
@@ -681,7 +701,7 @@ HTTP-эндпоинт, а фоновый воркер, и его работа �
 Локальный запуск (Docker: из корня репозитория `docker compose -f docker-compose.dev.yml up -d`
 даёт Postgres 5433/5434 и Redis 6379; сервисы — `dotnet run`). В демо-стеке (`docker-compose.yml`)
 Payments поднимается готовым GHCR-образом вместе с Redis, заглушкой `fraud` и БД `otus_payments`
-(одноразовый `payments-db-bootstrap` создаёт её в общем PostgreSQL).
+(одноразовый `payments-db-bootstrap` создаёт её в общем PostgreSQL). Пошаговый ручной сценарий перевода через Gateway (Swagger + проверка аудита и outbox в БД): [docs/demo-m3.ru.md](../docs/demo-m3.ru.md).
 
 ```bash
 # ВАЖНО: явно Development! Без launch-profile ASPNETCORE_ENVIRONMENT = Production,
