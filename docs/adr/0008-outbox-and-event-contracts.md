@@ -156,7 +156,7 @@ Audit — `Events.EventId UNIQUE`, Notifications — `SentMessages (EventId, Cha
    `Outbox` остаётся инфраструктурной деталью.
 4. **`SaveChangesInterceptor` + MassTransit EF-outbox.** Отклонено на MVP: собственный
    interceptor — 100 строк, полностью контролируемый SQL, без внешней зависимости и её
-   лицензионных изменений; выбор брокерного клиента (raw `RabbitMQ.Client` vs MassTransit)
-   остаётся решением #58, и на interceptor он не влияет.
+   лицензионных изменений; выбор брокерного клиента зафиксирован отдельно: выбран
+   `RabbitMQ.Client` (ADR 0009), и на interceptor он не влияет.
 5. **Хранить `EventType` = имя CLR-типа.** Отклонено: publisher'у нужен routing key, а
    восстановление ключа из имени — хрупкая эвристика (`BalanceTransferredIn` → `...transferred.in`).
