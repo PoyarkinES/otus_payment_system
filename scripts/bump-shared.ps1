@@ -1,4 +1,4 @@
-param(
+﻿param(
     [Parameter(ParameterSetName = 'Bump', Mandatory = $true)]
     [ValidatePattern('^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$')]
     [string]$Version,
@@ -24,7 +24,7 @@ if (-not $versionMatch.Success) {
 }
 
 $targetVersion = if ($Check) { $versionMatch.Groups[1].Value } else { $Version }
-$pattern = '(<PackageReference\s+Include="Otus\.PaymentSystem\.(?:SharedKernel|AspNetCore)"\s+Version=")([^"]+)(")'
+$pattern = '(<PackageReference\s+Include="Otus\.PaymentSystem\.(?:SharedKernel|AspNetCore|Messaging\.RabbitMq)"\s+Version=")([^"]+)(")'
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 $files = Get-ChildItem -Path $root -Recurse -File -Filter '*.csproj' |
     Where-Object { $_.FullName -notmatch '[\\/](bin|obj)[\\/]' }
@@ -63,7 +63,7 @@ foreach ($file in $files) {
 }
 
 if ($references -eq 0) {
-    throw "Не найдено ни одной PackageReference на Otus.PaymentSystem.SharedKernel/AspNetCore"
+    throw "Не найдено ни одной PackageReference на пакеты Otus.PaymentSystem.SharedKernel/AspNetCore/Messaging.RabbitMq"
 }
 
 if ($Check) {

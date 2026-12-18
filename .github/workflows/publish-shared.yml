@@ -35,6 +35,9 @@ jobs:
           echo "version=$tag_version" >> "$GITHUB_OUTPUT"
           echo "Shared package version will be taken from release tag: $tag_version"
 
+      - name: Test Shared
+        run: dotnet test Shared/Otus.PaymentSystem.Shared.sln --configuration Release
+
       - name: Pack Shared packages
         env:
           SHARED_VERSION: ${{ steps.validate.outputs.version }}
@@ -44,6 +47,8 @@ jobs:
             -p:Version="$SHARED_VERSION" -c Release -o artifacts/packages
           dotnet pack Shared/src/Otus.PaymentSystem.AspNetCore/Otus.PaymentSystem.AspNetCore.csproj \
             -p:Version="$SHARED_VERSION" -c Release -o artifacts/packages
+          dotnet pack Shared/src/Otus.PaymentSystem.Messaging.RabbitMq/Otus.PaymentSystem.Messaging.RabbitMq.csproj \
+            -p:Version="$SHARED_VERSION" -c Release -o artifacts/packages
 
       - name: Publish to GitHub Packages
         env:
@@ -51,8 +56,8 @@ jobs:
         shell: bash
         run: |
           packages=(artifacts/packages/*.nupkg)
-          if [[ ${#packages[@]} -ne 2 ]]; then
-            echo "Expected two packages; got ${#packages[@]}"
+          if [[ ${#packages[@]} -ne 3 ]]; then
+            echo "Expected three packages; got ${#packages[@]}"
             exit 1
           fi
           for package in "${packages[@]}"; do

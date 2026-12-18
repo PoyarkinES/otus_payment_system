@@ -44,6 +44,7 @@ The repository is organized as a set of independent microservice solutions. Each
 │   ├── Otus.PaymentSystem.Shared.sln
 │   ├── src/Otus.PaymentSystem.SharedKernel/
 │   ├── src/Otus.PaymentSystem.AspNetCore/   # shared ProblemDetails for Host projects
+│   ├── src/Otus.PaymentSystem.Messaging.RabbitMq/ # shared RabbitMQ transport
 │   └── test/
 ├── Gateway/                     # API Gateway / BFF (edge, not a bounded context; created in M1)
 │   ├── Otus.PaymentSystem.Gateway.sln
