@@ -297,6 +297,7 @@ jobs:
   openapi-payments-drift:
     name: OpenAPI payments drift
     runs-on: ubuntu-latest
+
     env:
       NuGetPackageSourceCredentials_github: "Username=${{ github.actor }};Password=${{ secrets.GITHUB_TOKEN }};ValidAuthenticationTypes=Basic"
 

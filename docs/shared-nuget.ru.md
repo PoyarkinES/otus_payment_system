@@ -7,7 +7,7 @@
 
 ## 1. Решение
 
-`SharedKernel` и `AspNetCore` упаковываются в NuGet-пакеты и публикуются в **GitHub Packages**. Сервисы подключают их через `PackageReference` с фиксированной версией.
+`SharedKernel`, `AspNetCore` и `Messaging.RabbitMq` упаковываются в NuGet-пакеты и публикуются в **GitHub Packages**. Сервисы подключают их через `PackageReference` с фиксированной версией.
 
 Монорепо остаётся: `Shared.sln` — источник пакетов и тестов, а не набор проектов внутри каждого сервисного `.sln`. Для Docker и сервисов папка `Shared` больше не нужна: они восстанавливают пакет из feed.
 
@@ -17,6 +17,7 @@
 |---|---|---|---|
 | `Otus.PaymentSystem.SharedKernel` | `Shared/src/Otus.PaymentSystem.SharedKernel` | все `*.Domain` | нет |
 | `Otus.PaymentSystem.AspNetCore` | `Shared/src/Otus.PaymentSystem.AspNetCore` | все `*.Host` | `Microsoft.AspNetCore.App`, `FluentValidation` |
+| `Otus.PaymentSystem.Messaging.RabbitMq` | `Shared/src/Otus.PaymentSystem.Messaging.RabbitMq` | Wallets и Payments (после consumer PR) | `RabbitMQ.Client`, `Microsoft.Extensions.Hosting.Abstractions`, `Microsoft.Extensions.Logging.Abstractions` |
 
 Тестовые проекты не пакуются: `IsPackable=false`.
 
@@ -24,13 +25,14 @@
 
 - `AspNetCore.csproj`: `IsPackable=true`, `PackageId=Otus.PaymentSystem.AspNetCore`.
 - `SharedKernel.csproj`: `PackageId=Otus.PaymentSystem.SharedKernel`; версия — `Shared/Directory.Build.props`.
-- Identity, Gateway, Wallets, Payments, Fraud, Notifications и Audit используют `PackageReference 1.0.1`.
+- `Messaging.RabbitMq.csproj`: `PackageId=Otus.PaymentSystem.Messaging.RabbitMq`; версия — `Shared/Directory.Build.props`; consumer-ссылки обновляются после публикации пакета.
+- Identity, Gateway, Wallets, Payments, Fraud, Notifications и Audit используют `PackageReference 1.1.0`.
 - `NuGet.config` содержит только GitHub Packages и nuget.org; локального `artifacts/packages` в источниках нет.
 
 ## 3. Feed
 
 - Источник: `https://nuget.pkg.github.com/PoyarkinES/index.json`.
-- Пакеты версии `1.0.1` опубликованы по тегу `shared-v1.0.1`.
+- Пакеты версии `1.0.1` и `1.1.0` опубликованы; последний релиз — `shared-v1.1.0`.
 - `NuGet.config` в корне:
 
 ```xml
@@ -56,10 +58,10 @@ SemVer:
 
 Правила:
 
-1. Одна версия на оба пакета.
+1. Одна версия на все три пакета.
 2. Сервисы фиксируют точную версию, без `*`.
 3. GitHub Packages **не перезаписывает** уже опубликованную версию.
-4. Новую версию пакета задаёт тег `shared-v<version>`; publish workflow упаковывает оба проекта с версией из тега.
+4. Новую версию пакетов задаёт тег `shared-v<version>`; publish workflow тестирует Shared solution и упаковывает все три проекта с версией из тега.
 5. После успешной публикации обнови `<Version>` и все consumer `PackageReference` отдельным PR через `scripts/bump-shared.ps1 -Version <version>`.
 6. `Directory.Packages.props` **не используем**. Версия остаётся явной в каждом `PackageReference`; синхронность проверяет `scripts/bump-shared.ps1 -Check`.
 
@@ -129,8 +131,8 @@ docker compose up -d
 ## 6. CI
 
 1. **Публикация пакетов** — `.github/workflows/publish-shared.yml`, триггер `shared-v*`:
-   - использует SemVer из тега как версию обоих пакетов;
-   - пакует два проекта с этой версией;
+   - использует SemVer из тега как версию всех трёх пакетов;
+   - тестирует Shared solution, пакует три проекта и проверяет состав `.nupkg`;
    - публикует в GitHub Packages с `packages: write`.
 2. **Build/test** — `permissions: packages: read`; jobs получают `NuGetPackageSourceCredentials_github` из `GITHUB_TOKEN` и восстанавливают пакеты из GitHub Packages.
 3. **Docker build** — job `docker` передаёт `GITHUB_TOKEN` в BuildKit secret; токен не попадает в образ.
@@ -141,7 +143,7 @@ docker compose up -d
 ## 7. Изменение Shared
 
 1. Изменить код в `Shared/`; PR проверяет Shared-тесты и сборки потребителей на текущей опубликованной версии. Не обновляй consumer-ссылки на ещё не опубликованный пакет.
-2. Смержить Shared PR и создать тег `shared-v<version>`. Workflow возьмёт версию пакетов из тега и опубликует оба пакета.
+2. Смержить Shared PR и создать тег `shared-v<version>`. Workflow проверит Shared-тесты, возьмёт версию пакетов из тега и опубликует все три пакета.
 3. После успешной публикации открыть отдельный consumer PR и синхронизировать версию и все ссылки одной командой:
    ```powershell
    # Укажи версию из уже опубликованного тега shared-v*.

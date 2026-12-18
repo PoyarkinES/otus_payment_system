@@ -46,6 +46,7 @@
 │   ├── Otus.PaymentSystem.Shared.sln
 │   ├── src/Otus.PaymentSystem.SharedKernel/
 │   ├── src/Otus.PaymentSystem.AspNetCore/   # единый ProblemDetails для Host-проектов
+│   ├── src/Otus.PaymentSystem.Messaging.RabbitMq/ # общий RabbitMQ-транспорт
 │   └── test/
 ├── Gateway/                     # API Gateway / BFF (edge, не bounded context)
 │   ├── Otus.PaymentSystem.Gateway.sln
@@ -82,7 +83,7 @@
 - **Infrastructure** — персистентность, внешние сервисы (ссылается на `Domain`).
 - **Host** — ASP.NET Core Web API, wiring, middleware.
 
-`SharedKernel` — самостоятельное решение, на него ссылается каждый `*.Domain`-проект.
+`SharedKernel` — самостоятельное решение; каждый `*.Domain`-проект подключает его NuGet-пакетом (`Otus.PaymentSystem.SharedKernel`), а не проектом. Изменение в `Shared` доезжает до сервисов только через выпуск пакета и bump версии у потребителей.
 
 ## Bounded contexts и edge
 
@@ -103,7 +104,7 @@
 
 ## Демо-стек (Docker Compose, GHCR)
 
-`docker-compose.yml` запускает PostgreSQL 17, Redis, сервисы Identity, Wallets, Payments, Gateway и заглушку Fraud. Пять образов приложений (`identity`, `wallets`, `payments`, `gateway`, `fraud-stub`) — **публичные GHCR-образы с тегом `latest`**; в Compose включён `pull_policy: always`, поэтому `docker compose pull && up -d` поднимает свежую версию. Одноразовые `wallets-db-bootstrap` и `payments-db-bootstrap` создают отдельные БД `otus_wallets` и `otus_payments` в уже работающем PostgreSQL и не требуют удалять существующий volume. Локальный код при этом не собирается; токены GitHub/NuGet для запуска не нужны. Наружу открыт только Gateway — сервисы, Redis и БД доступны лишь внутри сети compose.
+`docker-compose.yml` запускает PostgreSQL 17, Redis, RabbitMQ 4.0, сервисы Identity, Wallets, Payments, Gateway и заглушку Fraud. Образы приложений (Identity, Wallets, Payments, Gateway, заглушка Fraud и веб-клиент) — **публичные GHCR-образы с тегом `latest`**; в Compose включён `pull_policy: always`, поэтому `docker compose pull && up -d` поднимает свежую версию. Одноразовые `wallets-db-bootstrap` и `payments-db-bootstrap` создают отдельные БД `otus_wallets` и `otus_payments` в уже работающем PostgreSQL и не требуют удалять существующий volume. Локальный код при этом не собирается; токены GitHub/NuGet для запуска не нужны. Наружу открыт только Gateway (8080), RabbitMQ Management UI — только на `127.0.0.1:15672` (на удалённом хосте — через SSH-туннель); Redis и AMQP 5672 доступны лишь внутри сети compose.
 
 ```powershell
 # если .env ещё нет
@@ -120,7 +121,7 @@ Invoke-RestMethod http://localhost:8080/bff/health | ConvertTo-Json
 - Вместо настоящего Fraud в стеке — заглушка `FraudStub/` (сервис `fraud`, образ `otus-payment-system-fraud-stub`): `POST /fraud/check` блокирует переводы от 900, `GET /fraud/settings` отдаёт порог `fallbackThreshold=900` для fallback-режима Payments. Redis (сервис `redis`) нужен только Payments — кэш eligibility.
 - Используй явный `-f docker-compose.yml`, чтобы не подмешивать `docker-compose.override.yml` (он публикует postgres на 5434 и может конфликтовать с dev-контейнером `otus-postgres`).
 - Для локальных изменений кода используй `docker compose -f docker-compose.dev.yml up -d` (PostgreSQL и Redis) и `dotnet run`; `docker-compose.yml` — только готовые образы.
-- Ручной workflow публикации образов собирает Identity, Gateway, Wallets, Payments и заглушку Fraud и обновляет их тег `latest` в GHCR. Compose с `pull_policy: always` забирает его при следующем `pull/up`; отдельный PR с SHA-тегами не нужен.
+- Ручной workflow публикации образов собирает Identity, Gateway, Wallets, Payments, заглушку Fraud и веб-клиент и обновляет их тег `latest` в GHCR. Compose с `pull_policy: always` забирает его при следующем `pull/up`; отдельный PR с SHA-тегами не нужен.
 
 Пошаговые сценарии: [M1 — Identity и Gateway](./docs/demo-m1.ru.md) и [M2 — регистрация, кошелёк, пополнение, hold, confirm и история](./docs/demo-m2.ru.md). Уровни тестов и что проверяет CI: [docs/testing-strategy.ru.md](./docs/testing-strategy.ru.md).
 
@@ -145,7 +146,7 @@ npm run dev:mocks    # то же без бэка, на моках
 |---|---|
 | M0 (октябрь 2026) | Каркас, документация, Identity MVP — **факт** |
 | M1 (ноябрь 2026) | API Gateway/BFF, PostgreSQL, refresh/logout, CI-тесты, Docker — **факт** |
-| M2 (декабрь 2026) | Wallets: `available`/`held`, пополнение/списание, holds, история, optimistic locking |
+| M2 (декабрь 2026) | Wallets: `available`/`held`, пополнение/списание, holds, история, optimistic locking — **факт** (закрыт 27.11.2026) |
 | M3 (январь 2027) | Transfers: идемпотентность, Redis-кэш получателя, hold/confirm/release, аудит, outbox |
 | M4 (февраль 2027) | RabbitMQ, Audit Service, Notifications Service |
 | M5 (март 2027) | Fraud: лимиты, velocity, fallback, blacklist, risk scoring |
@@ -170,7 +171,8 @@ Gateway → PostgreSQL → Wallets (+ holds) → Transfers (Redis, hold, Fraud s
 - **Проверенные Gateway-тесты:** 34 Host/unit/web и 11 E2E через in-process Wallets + PostgreSQL.
 - **CI** собирает решения, запускает тесты и проверяет OpenAPI drift; Gateway E2E проверены локально с `WALLETS_API_TEST_DB`.
 - **Веб-клиент (#82–#86):** авторизация, профиль, обзор кошельков и постраничная история, статус системы для администраторов и проверки в CI.
-- **Дальше:** Payments/Transfers и экраны пополнения и списания; RabbitMQ, Redis, Fraud и Merchant Payments остаются будущими этапами.
+- **События Wallets (M4W13, #169):** outbox и публикация в RabbitMQ реализованы; smoke на стенде — [docs/demo-m4.ru.md](./docs/demo-m4.ru.md).
+- **Дальше:** подключение Payments к Gateway и Compose, его outbox-publisher и интеграционные тесты; Redis на стенде, Fraud и Merchant Payments остаются будущими этапами.
 - **Post-1.0:** KYC/Onboarding (MongoDB + MinIO + gRPC), не блокирует 1.0.
 
 Актуальный статус и порядок задач — в pinned issue [#70](https://github.com/PoyarkinES/otus_payment_system/issues/70).

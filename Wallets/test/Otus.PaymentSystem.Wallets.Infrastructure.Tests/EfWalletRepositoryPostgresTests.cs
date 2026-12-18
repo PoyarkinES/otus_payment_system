@@ -3,19 +3,18 @@ using Otus.PaymentSystem.Wallets.Application.Exceptions;
 using Otus.PaymentSystem.Wallets.Domain.Aggregates;
 using Otus.PaymentSystem.Wallets.Domain.ValueObjects;
 using Otus.PaymentSystem.Wallets.Infrastructure.Persistence;
+using Otus.PaymentSystem.Wallets.Infrastructure.Persistence.OutboxHandling;
 
 namespace Otus.PaymentSystem.Wallets.Infrastructure.Tests;
 
-public class EfWalletRepositoryPostgresTests : IClassFixture<PostgresFixture>
+[Collection("Wallets PostgreSQL")]
+public class EfWalletRepositoryPostgresTests(PostgresFixture fixture)
 {
-    private readonly PostgresFixture _fixture;
-
-    public EfWalletRepositoryPostgresTests(PostgresFixture fixture) => _fixture = fixture;
-
     private WalletsDbContext CreateDbContext()
     {
-        var options = new DbContextOptionsBuilder<WalletsDbContext>()
-            .UseNpgsql(_fixture.ConnectionString)
+        DbContextOptions<WalletsDbContext> options = new DbContextOptionsBuilder<WalletsDbContext>()
+            .UseNpgsql(fixture.ConnectionString)
+            .AddInterceptors(new OutboxSaveChangesInterceptor())
             .Options;
         return new WalletsDbContext(options);
     }
@@ -57,7 +56,7 @@ public class EfWalletRepositoryPostgresTests : IClassFixture<PostgresFixture>
     {
         var userId = Guid.NewGuid();
         var transferId = Guid.NewGuid();
-        var recipientId = Guid.NewGuid();       
+        var recipientId = Guid.NewGuid();
         Guid walletId;
 
         await using (var db = CreateDbContext())

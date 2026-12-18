@@ -15,7 +15,15 @@ public sealed class OutboxConfiguration : IEntityTypeConfiguration<Outbox>
         builder.Property(o => o.Id)
             .ValueGeneratedNever();
 
+        builder.Property(o => o.CorrelationId)
+            .HasColumnType("uuid")
+            .IsRequired();
+
         builder.Property(o => o.EventType)
+            .HasColumnType("text")
+            .IsRequired();
+
+        builder.Property(o => o.EventName)
             .HasColumnType("text")
             .IsRequired();
 
@@ -30,5 +38,9 @@ public sealed class OutboxConfiguration : IEntityTypeConfiguration<Outbox>
         builder.Property(o => o.PublishedAt)
             .HasColumnType("timestamptz")
             .IsRequired(false);
+
+        builder.HasIndex(w => new { w.OccurredAt})
+            .HasDatabaseName("IX_Outbox_OccurredAt_Pending")
+            .HasFilter("\"PublishedAt\" IS NULL");
     }
 }

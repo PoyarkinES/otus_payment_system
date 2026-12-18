@@ -67,7 +67,7 @@
 | Кто публикует | Кто подписан | События |
 |---------------|--------------|---------|
 | Payments | Notifications, Audit | `TransferCreated`, `TransferCompleted`, `TransferFailed` |
-| Wallets | Notifications, Audit | `WalletCredited`, `WalletDebited` |
+| Wallets | Notifications, Audit | `WalletCreated`, `BalanceDeposited`, `BalanceWithdrawn`, `BalanceTransferredIn`, `BalanceTransferredOut` |
 
 ---
 
@@ -101,7 +101,7 @@
    - Payments проверяет в **Redis** ключ `user:{toUserId}`.
    - Если есть в кэше — берёт оттуда (быстро, Identity не дёргаем).
    - Если нет (cache miss) — синхронно вызывает `Identity` (`GET /users/{toUserId}`). Сохраняет ответ в Redis (TTL 60 сек для существующих, 10 сек для несуществующих).
-   - Если получателя не существует — Transfer → `Failed`, клиент получает ошибку.
+   - Если получателя не существует — `404 RecipientNotFound`, Transfer не создаётся, hold не вызывается (проверка идёт до создания перевода).
 3. **Создание перевода.** Создаёт `Transfer` со статусом `Created`, сохраняет Idempotency-Key.
 4. Отвечает клиенту `202 Accepted`.
 
@@ -175,7 +175,7 @@ Fraud применяет правила и возвращает `Approve` или
 **Строгое правило:** Проверка ключа всегда предшествует любой другой бизнес-логике (включая валидацию получателя).
 
 ### 4.3. Outbox — в Payments и в Wallets
-Событие сохраняется в БД в одной транзакции с бизнес-данными. Фоновый процесс публикует в RabbitMQ. Гарантирует, что событие не потеряется при падении сервиса.
+Событие сохраняется в БД в одной транзакции с бизнес-данными. В Wallets строку `Outbox` пишет `SaveChangesInterceptor` ([ADR 0008](./adr/0008-outbox-and-event-contracts.md)); фоновый процесс публикует её в RabbitMQ и отмечает `PublishedAt`. Гарантирует, что событие не потеряется при падении сервиса: при недоступности брокера оно остаётся в outbox и уходит позже.
 
 ### 4.4. Fallback при недоступности Fraud — в Payments
 Если Fraud упал — пропускаем только мелкие переводы. Таймаут 2 сек, Circuit Breaker (Polly). Порог получается из Fraud (`getSettings`) и кэшируется.
@@ -202,7 +202,7 @@ Fraud применяет правила и возвращает `Approve` или
 
 ### 5.1. Кто публикует
 - **Payments (через Outbox):** `TransferCreated`, `TransferCompleted`, `TransferFailed`.
-- **Wallets (через Outbox):** `WalletCredited`, `WalletDebited`. События холдов не публикует.
+- **Wallets (через Outbox):** `WalletCreated`, `BalanceDeposited`, `BalanceWithdrawn`, `BalanceTransferredOut`, `BalanceTransferredIn`. События холдов не публикует. Имена публикуемых событий совпадают с доменными ([ADR 0008](./adr/0008-outbox-and-event-contracts.md)); `WalletCredited`/`WalletDebited` — обобщающие слова, а не типы.
 - **Identity и Fraud** в MVP событий не публикуют.
 
 ### 5.2. Кто подписан

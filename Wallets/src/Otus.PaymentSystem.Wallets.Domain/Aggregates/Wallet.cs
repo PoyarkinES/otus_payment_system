@@ -9,7 +9,7 @@ using System.Text;
 
 namespace Otus.PaymentSystem.Wallets.Domain.Aggregates
 {
-    public class Wallet
+    public class Wallet : IHasDomainEvents
     {
         private readonly List<Hold> _holds = [];
         private readonly List<WalletTransaction> _transactions = [];

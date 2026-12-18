@@ -166,7 +166,7 @@ The API Gateway / BFF is an **edge infrastructure service**, not a bounded conte
   - `Version` (int) - optimistic concurrency token
   - `CreatedAt` (DateTimeOffset)
   - `UpdatedAt` (DateTimeOffset)
-- **Domain Events:** `WalletCreated`, `WalletCredited`, `WalletDebited`, `WalletFrozen`, `WalletClosed` (hold events are not published in the MVP)
+- **Domain Events:** `WalletCreated`, `BalanceDeposited`, `BalanceWithdrawn`, `BalanceTransferredIn`, `BalanceTransferredOut` (hold events are not published in the MVP; `WalletFrozen`/`WalletClosed` exist in the model but are not raised yet)
 
 **Hold** (Entity within Wallet aggregate)
 - **Responsibilities:** Reserves funds for a pending transfer until Fraud decides
@@ -205,6 +205,8 @@ The API Gateway / BFF is an **edge infrastructure service**, not a bounded conte
 | `BalanceTransferredOut` | WalletId, Amount, Currency, TransferId, Timestamp | `wallet.balance.transferred.out` |
 | `WalletFrozen` | WalletId, FrozenBy, Timestamp | `wallet.frozen` |
 | `WalletClosed` | WalletId, ClosedBy, Timestamp | `wallet.closed` |
+
+Published messages keep their domain-event names; `EventType` in the outbox stores the routing key from the table above ([ADR 0008](./adr/0008-outbox-and-event-contracts.md)).
 
 ---
 

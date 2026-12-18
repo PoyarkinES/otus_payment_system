@@ -1,10 +1,14 @@
-# Демо-стек M3: PostgreSQL 17 + Redis + Identity + Wallets + Payments + Gateway + заглушка Fraud.
-# Образы приложений — из GHCR. Наружу открыт только Gateway (8080) — единая точка входа, как в architecture.md.
+# Демо-стек: PostgreSQL 17 + Redis + Identity + Wallets + Payments + Gateway + RabbitMQ + заглушка Fraud;
+# образы приложений — из GHCR.
+# Единственная точка входа для клиента — Gateway (8080), как в architecture.md.
+# Наружу опубликованы 8080 (Gateway) и 15672 (RabbitMQ Management UI, только localhost).
+# Для удалённого стенда используйте SSH-туннель; не публикуйте Management UI в интернет.
+# AMQP 5672 наружу не публикуется: брокер доступен только сервисам внутри сети compose.
 #
 # Запуск:      docker compose -f docker-compose.yml pull
 #              docker compose -f docker-compose.yml up -d
 # Демо:        http://localhost:8080/health, http://localhost:8080/bff/health
-# Локальная разработка: docker-compose.dev.yml (PostgreSQL) + dotnet run;
+# Локальная разработка: docker-compose.dev.yml (PostgreSQL и Redis) + dotnet run;
 # этот файл локальный код не собирает.
 # С docker-compose.override.yml: docker compose -f docker-compose.yml up -d
 # (override публикует postgres на 5434 и конфликтует с dev-контейнером otus-postgres).
@@ -25,6 +29,24 @@ services:
       - identity-db:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:4.0-management
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS}
+    ports:
+      - "127.0.0.1:15672:15672" # Management UI, локальный доступ или SSH-туннель
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+      - ./docker/rabbitmq/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+      - ./docker/rabbitmq/definitions.json:/etc/rabbitmq/definitions.json:ro
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -122,10 +144,18 @@ services:
       ConnectionStrings__WalletsDb: "Host=postgres;Port=5432;Database=otus_wallets;Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}"
       Database__AutoMigrate: "true"
       Jwt__JwksUri: http://identity:8080/.well-known/jwks.json
+      RabbitMq__Host: rabbitmq
+      RabbitMq__Port: "5672"
+      RabbitMq__UserName: ${RABBITMQ_DEFAULT_USER}
+      RabbitMq__Password: ${RABBITMQ_DEFAULT_PASS}
+      RabbitMq__Exchange: otus.wallets
+      RabbitMq__Enabled: "true"
     depends_on:
       wallets-db-bootstrap:
         condition: service_completed_successfully
       identity:
+        condition: service_healthy
+      rabbitmq:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
@@ -192,6 +222,21 @@ services:
       retries: 10
       start_period: 20s
 
+  client:
+    image: ghcr.io/poyarkines/otus-payment-system-client:latest
+    pull_policy: always
+    restart: unless-stopped
+    depends_on:
+      gateway:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+
 volumes:
   identity-db:
   redis-data:
+  rabbitmq-data:

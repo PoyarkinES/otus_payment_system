@@ -44,6 +44,7 @@ The repository is organized as a set of independent microservice solutions. Each
 │   ├── Otus.PaymentSystem.Shared.sln
 │   ├── src/Otus.PaymentSystem.SharedKernel/
 │   ├── src/Otus.PaymentSystem.AspNetCore/   # shared ProblemDetails for Host projects
+│   ├── src/Otus.PaymentSystem.Messaging.RabbitMq/ # shared RabbitMQ transport
 │   └── test/
 ├── Gateway/                     # API Gateway / BFF (edge, not a bounded context; created in M1)
 │   ├── Otus.PaymentSystem.Gateway.sln
@@ -77,7 +78,7 @@ Each context follows Clean Architecture with the following layers:
 - **Infrastructure** — persistence, external services (references `Domain`).
 - **Host** — ASP.NET Core Web API, wiring, middleware.
 
-`SharedKernel` is a standalone solution and is referenced by every `*.Domain` project.
+`SharedKernel` is a standalone solution; every `*.Domain` project consumes it as a NuGet package (`Otus.PaymentSystem.SharedKernel`), not as a project reference. A change there ships only through a package release and a version bump in consumers.
 
 ## Bounded contexts and the edge
 
@@ -98,7 +99,7 @@ See [ADR 0001](./docs/adr/0001-api-gateway.md).
 
 ## Compose demo stack
 
-`docker-compose.yml` runs PostgreSQL 17, Redis, Identity, Wallets, Payments, Gateway and the Fraud stub. The five application images (`identity`, `wallets`, `payments`, `gateway`, `fraud-stub`) are public GHCR images on the mutable `latest` tag; Compose uses `pull_policy: always`, so `docker compose pull && up -d` picks up the newest build. The one-shot `wallets-db-bootstrap` and `payments-db-bootstrap` services create the separate `otus_wallets` and `otus_payments` databases in the existing PostgreSQL instance; they are safe to run with a persistent volume and do not reset existing data. Only Gateway is published on port `8080`; the services, Redis and databases stay on the Compose network.
+`docker-compose.yml` runs PostgreSQL 17, Redis, RabbitMQ 4.0, Identity, Wallets, Payments, Gateway and the Fraud stub. The application images (Identity, Wallets, Payments, Gateway, the Fraud stub and the web client) are public GHCR images on the mutable `latest` tag; Compose uses `pull_policy: always`, so `docker compose pull && up -d` picks up the newest build. The one-shot `wallets-db-bootstrap` and `payments-db-bootstrap` services create the separate `otus_wallets` and `otus_payments` databases in the existing PostgreSQL instance; they are safe to run with a persistent volume and do not reset existing data. Gateway is published on port `8080`; RabbitMQ Management UI is bound to `127.0.0.1:15672` only (on a remote host, use an SSH tunnel instead of exposing the management port publicly). Redis and AMQP 5672 stay on the Compose network.
 
 ```powershell
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
@@ -110,7 +111,7 @@ Invoke-RestMethod http://localhost:8080/bff/health | ConvertTo-Json
 
 The demo uses published images and does not build local code or require GitHub/NuGet tokens. Wallets and Payments migrations run at startup (`Database__AutoMigrate=true`). The `fraud` service is the `FraudStub/` stub: `POST /fraud/check` blocks transfers of 900 or more, and `GET /fraud/settings` returns `fallbackThreshold=900` for the Payments fallback mode; Redis is used only by Payments for the eligibility cache. The full M2 flow is in [docs/demo-m2.en.md](./docs/demo-m2.en.md); the M1 Identity/Gateway walkthrough is currently available in [Russian](./docs/demo-m1.ru.md).
 
-The manual image-publishing workflow builds Identity, Gateway, Wallets, Payments and the Fraud stub and updates their `latest` tag in GHCR. Compose with `pull_policy: always` picks it up on the next `pull/up`; no separate SHA-tag PR is needed.
+The manual image-publishing workflow builds Identity, Gateway, Wallets, Payments, the Fraud stub and the web client and updates their `latest` tag in GHCR. Compose with `pull_policy: always` picks it up on the next `pull/up`; no separate SHA-tag PR is needed.
 
 ## Web client
 
@@ -135,7 +136,7 @@ Folder map, commands and what to do after an API change: [Client/README.md](./Cl
 |---|---|
 | M0 (October 2026) | Scaffold, docs, Identity MVP — **actuals** |
 | M1 (November 2026) | API Gateway/BFF, PostgreSQL, refresh/logout, CI tests, Docker |
-| M2 (December 2026) | Wallets: `available`/`held`, top-up/withdraw, holds, history, optimistic locking |
+| M2 (December 2026) | Wallets: `available`/`held`, top-up/withdraw, holds, history, optimistic locking — **done** (closed 27.11.2026) |
 | M3 (January 2027) | Transfers: idempotency, Redis recipient cache, hold/confirm/release, audit, outbox |
 | M4 (February 2027) | RabbitMQ, Audit Service, Notifications Service |
 | M5 (March 2027) | Fraud: limits, velocity, fallback, blacklist, risk scoring |
@@ -158,7 +159,8 @@ Gateway → PostgreSQL → Wallets (+ holds) → Transfers (Redis, hold, Fraud s
 - **Verified Gateway tests:** 34 Host/unit/web tests and 11 Gateway E2E tests against in-process Wallets + PostgreSQL.
 - **CI** builds solutions, runs tests and checks OpenAPI drift; Gateway E2E was verified locally with `WALLETS_API_TEST_DB`.
 - **Web client (#82–#86):** Authentication, profile, wallet overview and paginated history, administrator-only system status, and client CI checks.
-- **Next:** Payments/transfers and the top-up and withdrawal screens; RabbitMQ, Redis, Fraud and Merchant Payments remain future stages.
+- **Wallets events (M4W13, #169):** outbox and RabbitMQ publisher are in place; smoke on the stand — [docs/demo-m4.ru.md](./docs/demo-m4.ru.md).
+- **Next:** Payments wiring through Gateway and Compose, their outbox publisher and integration tests; Redis on the stand, Fraud and Merchant Payments remain future stages.
 - **Post-1.0:** KYC/Onboarding (MongoDB + MinIO + gRPC), does not block 1.0.
 
 Current status and task order: pinned issue [#70](https://github.com/PoyarkinES/otus_payment_system/issues/70).

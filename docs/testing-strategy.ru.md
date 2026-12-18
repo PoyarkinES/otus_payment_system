@@ -22,6 +22,7 @@
 | UI | `Client` (`Vitest` + Testing Library) | компоненты, роутер, `apiFetch`, обработка ProblemDetails | `jsdom`, MSW |
 | Контракт | `openapi/*.v1.json` + drift-джобы | спеки соответствуют коду | запуск Host |
 | Смоук | [demo-m1.ru.md](./demo-m1.ru.md) | стек в Docker: логин, BFF, админский `GET /users/{id}` | docker compose |
+| Транспорт событий | [demo-m4.ru.md](./demo-m4.ru.md) | RabbitMQ: exchange `otus.wallets`, demo-очередь, `Outbox` → сообщение, поведение без брокера | docker compose на стенде |
 
 Отдельного `Wallets.Application.Tests` нет: логика команд проверяется HTTP-тестами через `Host.IntegrationTests`. Это осознанная экономия, а не образец — см. «Пробелы».
 
@@ -34,6 +35,7 @@
 - Сквозной сценарий через Gateway → `Gateway.Host.IntegrationTests`; Wallets поднимается in-process, но сохраняются реальные HTTP-конвейеры.
 - Тест на конкурентность не использует `Thread.Sleep` и не зависит от порядка запуска: результат проверяется по состоянию в БД и коду ответа.
 - Классы `Wallets.Host.IntegrationTests` выполняются последовательно (`AssemblyInfo.cs`): они делят одну тестовую БД, и параллельное применение миграций даёт гонку `42P07`/`42710`.
+- Outbox и публикация событий → `Wallets.Infrastructure.Tests`: интерцептор и цикл публикатора проверяются через фейковый `IIntegrationEventPublisher`; реальный RabbitMQ в тестах не используется (см. «Пробелы»).
 - Новый публичный сценарий без теста **не проходит ревью**. Исключение — только с явной записью в разделе «Пробелы».
 
 ## Критические сценарии
@@ -47,8 +49,10 @@
 | Откат перевода: `confirm` после `release` и наоборот → 409 | `WalletHoldsApiTests` | `Wallets integration tests` |
 | История операций: порядок, страницы, `pageSize`, 400 на невалидных параметрах | `WalletOperationsApiTests`, `EfWalletRepositoryPostgresTests` | `Wallets integration tests` |
 | BFF: агрегация кошельков и операций, `recentOperations` 0..20, 502/503 | `BffWalletsEndpointTests`, `WalletsGatewayE2ETests` | `Test (Gateway)`, `Gateway E2E` |
+| События Wallets: запись `Outbox` в той же транзакции, `PublishedAt`, отказ публикации | `OutboxSaveChangesInterceptorTests`, `OutboxBatchStorePostgresTests`, `OutboxPublisherPostgresTests`, `OutboxPublisherTests` (без БД) | `Test (Wallets)`, `Wallets Postgres tests` |
 | Fraud block | не реализовано (M5), тестов нет | — |
 | Rate limiting | ручная проверка 429 | — |
+| Реальный RabbitMQ: доставка, demo-очередь, падение брокера | ручной smoke на стенде ([demo-m4.ru.md](./demo-m4.ru.md)) | — |
 
 ## Инструменты
 
@@ -139,6 +143,13 @@ dotnet test Wallets\test\Otus.PaymentSystem.Wallets.Host.IntegrationTests
 dotnet test Gateway\test\Otus.PaymentSystem.Gateway.Host.IntegrationTests
 ```
 
+Outbox и события — без брокера: RabbitMQ на машине разработчика не требуется, `RabbitMq:Enabled` по умолчанию `false`, а `IIntegrationEventPublisher` в тестах подменяется фейком. `OutboxPublisherTests` запускаются без БД; `OutboxSaveChangesInterceptorTests`, `OutboxBatchStorePostgresTests` и `OutboxPublisherPostgresTests` проверяют persistence на PostgreSQL.
+
+```powershell
+dotnet test Wallets\test\Otus.PaymentSystem.Wallets.Infrastructure.Tests --filter "FullyQualifiedName~OutboxPublisherTests"
+dotnet test Wallets\test\Otus.PaymentSystem.Wallets.Infrastructure.Tests --filter "FullyQualifiedName~OutboxPublisherPostgresTests"
+```
+
 Клиент:
 
 ```powershell
@@ -162,6 +173,7 @@ npm run build
 5. **Identity HTTP-тесты используют фейковый репозиторий**, а не реальную БД; EF-путь проверяется отдельно в `Identity.Infrastructure.Tests`.
 6. **Нет nightly-прогона** — конкурентные тесты выполняются один раз на PR.
 7. **Wallets Host integration-классы последовательны** из-за общей БД; при росте числа классов стоит развести базы по коллекциям, чтобы вернуть параллельность.
+8. **Реальный RabbitMQ не покрыт автотестами.** Брокера нет на машинах разработчиков, контейнера в CI тоже нет: интерцептор и `OutboxPublisher` проверяются через фейковый publisher, а транспорт (`publish`, confirm, demo-очередь, поведение при падении брокера) — ручным smoke на стенде по [demo-m4.ru.md](./demo-m4.ru.md).
 
 ## Definition of Done для теста
 

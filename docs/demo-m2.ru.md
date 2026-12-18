@@ -4,7 +4,8 @@
 
 ## Что должно быть запущено
 
-- Docker-стек уже поднят: `postgres`, `identity`, `wallets`, `gateway` — `healthy`; `wallets-db-bootstrap` — `Exited (0)`.
+- Docker-стек уже поднят: `postgres`, `identity`, `wallets`, `gateway`, `rabbitmq` — `healthy`; `wallets-db-bootstrap` — `Exited (0)`.
+- Проверка событий в RabbitMQ — не часть этого демо: см. [demo-m4.ru.md](./demo-m4.ru.md).
 - Клиент запущен отдельно:
   ```powershell
   cd Client

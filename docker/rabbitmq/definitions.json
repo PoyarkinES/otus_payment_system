@@ -1,0 +1,44 @@
+{
+  "rabbit_version": "4.0",
+  "users": [],
+  "vhosts": [ { "name": "/" } ],
+  "permissions": [],
+  "topic_permissions": [],
+  "parameters": [],
+  "global_parameters": [],
+  "policies": [],
+  "exchanges": [
+    {
+      "name": "otus.wallets",
+      "vhost": "/",
+      "type": "topic",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    }
+  ],
+  "queues": [
+    {
+      "name": "otus.wallets.demo-smoke",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-message-ttl": 86400000,
+        "x-max-length": 10000,
+        "x-overflow": "reject-publish"
+      }
+    }
+  ],
+  "bindings": [
+    {
+      "source": "otus.wallets",
+      "vhost": "/",
+      "destination": "otus.wallets.demo-smoke",
+      "destination_type": "queue",
+      "routing_key": "wallet.#",
+      "arguments": {}
+    }
+  ]
+}

@@ -29,6 +29,8 @@ jobs:
             dockerfile: Payments/Dockerfile
           - image: otus-payment-system-fraud-stub
             dockerfile: FraudStub/Dockerfile
+          - image: otus-payment-system-client
+            dockerfile: Client/Dockerfile
 
     steps:
       - name: Check out repository
@@ -55,3 +57,4 @@ jobs:
             github_token=${{ secrets.GITHUB_TOKEN }}
           build-args: |
             NUGET_USERNAME=${{ github.actor }}
+            VITE_API_BASE_URL=https://62.113.102.140.nip.io

@@ -67,7 +67,7 @@ Asynchronous events (RabbitMQ):
 
 Publisher	Subscriber	Events
 Payments	Notifications, Audit	TransferCreated, TransferCompleted, TransferFailed
-Wallets	Notifications, Audit	WalletCredited, WalletDebited
+Wallets	Notifications, Audit	WalletCreated, BalanceDeposited, BalanceWithdrawn, BalanceTransferredIn, BalanceTransferredOut
 3. How a transfer works (step by step)
 Example: Alice transfers 1000 ₽ to Boris.
 
@@ -105,7 +105,7 @@ If present in cache — takes from there (fast, doesn't call Identity).
 
 If not (cache miss) — synchronously calls Identity (GET /users/{toUserId}). Saves the response in Redis (TTL 60 sec for existing, 10 sec for non-existing).
 
-If the recipient does not exist — Transfer → Failed, client receives an error.
+If the recipient does not exist — `404 RecipientNotFound`; no Transfer is created and no hold is called (validation runs before transfer creation).
 
 Transfer creation. Creates a Transfer with status Created, saves the Idempotency-Key.
 
@@ -191,7 +191,7 @@ Client key. Protects against double clicks and retries. Saved together with the 
 Strict rule: Key check always precedes any other business logic (including recipient validation).
 
 4.3. Outbox — in Payments and in Wallets
-The event is saved in the DB in the same transaction with business data. A background process publishes to RabbitMQ. Guarantees that the event is not lost if the service crashes.
+The event is saved in the DB in the same transaction with business data. In Wallets the `Outbox` row is written by a `SaveChangesInterceptor` (see [ADR 0008](./adr/0008-outbox-and-event-contracts.md)); a background process publishes it to RabbitMQ and sets `PublishedAt`. Guarantees that the event is not lost if the service crashes: while the broker is down the row stays in the outbox and is published later.
 
 4.4. Fallback when Fraud is unavailable — in Payments
 If Fraud is down — we only let small transfers through. Timeout 2 sec, Circuit Breaker (Polly). The threshold is obtained from Fraud (getSettings) and cached.
@@ -222,7 +222,7 @@ Payments failure as a whole: transfer remains in Created / Held / Confirming (ma
 5.1. Who publishes
 Payments (via Outbox): TransferCreated, TransferCompleted, TransferFailed.
 
-Wallets (via Outbox): WalletCredited, WalletDebited. Does not publish hold events.
+Wallets (via Outbox): WalletCreated, BalanceDeposited, BalanceWithdrawn, BalanceTransferredOut, BalanceTransferredIn. Does not publish hold events. Published names match domain events (see [ADR 0008](./adr/0008-outbox-and-event-contracts.md)).
 
 Identity and Fraud do not publish events in MVP.
 
