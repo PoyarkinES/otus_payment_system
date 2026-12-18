@@ -105,7 +105,7 @@ If present in cache — takes from there (fast, doesn't call Identity).
 
 If not (cache miss) — synchronously calls Identity (GET /users/{toUserId}). Saves the response in Redis (TTL 60 sec for existing, 10 sec for non-existing).
 
-If the recipient does not exist — Transfer → Failed, client receives an error.
+If the recipient does not exist — `404 RecipientNotFound`; no Transfer is created and no hold is called (validation runs before transfer creation).
 
 Transfer creation. Creates a Transfer with status Created, saves the Idempotency-Key.
 
