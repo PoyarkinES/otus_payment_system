@@ -178,7 +178,8 @@ jobs:
           --filter "FullyQualifiedName~Postgres | FullyQualifiedName~IntegrationTests"
 
   gateway-e2e-tests:
-    name: Gateway E2E (Wallets and Transfers through Gateway)
+    # Имя сохранено прежним: это required status check в ruleset ветки main.
+    name: Gateway E2E (Wallets through Gateway)
     runs-on: ubuntu-latest
 
     services:
