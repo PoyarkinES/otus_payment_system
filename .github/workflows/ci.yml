@@ -178,6 +178,7 @@ jobs:
           --filter "FullyQualifiedName~Postgres | FullyQualifiedName~IntegrationTests"
 
   gateway-e2e-tests:
+    # Имя сохранено прежним: это required status check в ruleset ветки main.
     name: Gateway E2E (Wallets through Gateway)
     runs-on: ubuntu-latest
 
@@ -198,6 +199,8 @@ jobs:
 
     env:
       WALLETS_API_TEST_DB: "Host=localhost;Port=5432;Database=otus_wallets_api_test;Username=otus;Password=otus"
+      IDENTITY_API_TEST_DB: "Host=localhost;Port=5432;Database=otus_identity_api_test;Username=otus;Password=otus"
+      PAYMENTS_API_TEST_DB: "Host=localhost;Port=5432;Database=otus_payments_api_test;Username=otus;Password=otus"
       NuGetPackageSourceCredentials_github: "Username=${{ github.actor }};Password=${{ secrets.GITHUB_TOKEN }};ValidAuthenticationTypes=Basic"
 
     steps:
@@ -209,11 +212,59 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
+      - name: Create Identity and Payments test DBs
+        run: |
+          PGPASSWORD=otus psql -h localhost -U otus -d otus_wallets_api_test -c "CREATE DATABASE otus_identity_api_test;"
+          PGPASSWORD=otus psql -h localhost -U otus -d otus_wallets_api_test -c "CREATE DATABASE otus_payments_api_test;"
+
       - name: Test
         run: >
           dotnet test
           Gateway/test/Otus.PaymentSystem.Gateway.Host.IntegrationTests/Otus.PaymentSystem.Gateway.Host.IntegrationTests.csproj
           --configuration Release
+
+  payments-integration-tests:
+    name: Payments integration tests (PostgreSQL)
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: otus_payments_test
+          POSTGRES_USER: otus
+          POSTGRES_PASSWORD: otus
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U otus -d otus_payments_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      PAYMENTS_TEST_DB: "Host=localhost;Port=5432;Database=otus_payments_test;Username=otus;Password=otus"
+      PAYMENTS_API_TEST_DB: "Host=localhost;Port=5432;Database=otus_payments_api_test;Username=otus;Password=otus"
+      NuGetPackageSourceCredentials_github: "Username=${{ github.actor }};Password=${{ secrets.GITHUB_TOKEN }};ValidAuthenticationTypes=Basic"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Create API test DB
+        run: |
+          PGPASSWORD=otus psql -h localhost -U otus -d otus_payments_test -c "CREATE DATABASE otus_payments_api_test;"
+
+      - name: Test
+        run: >
+          dotnet test Payments/Otus.PaymentSystem.Payments.sln
+          --configuration Release
+          --filter "FullyQualifiedName~Postgres | FullyQualifiedName~IntegrationTests"
 
   openapi-drift:
     name: OpenAPI contract drift
@@ -357,7 +408,7 @@ jobs:
             filter: "FullyQualifiedName!~Postgres & FullyQualifiedName!~IntegrationTests"
           - name: Payments
             solution: Payments/Otus.PaymentSystem.Payments.sln
-            filter: ""
+            filter: "FullyQualifiedName!~Postgres & FullyQualifiedName!~IntegrationTests"
 
     env:
       NuGetPackageSourceCredentials_github: "Username=${{ github.actor }};Password=${{ secrets.GITHUB_TOKEN }};ValidAuthenticationTypes=Basic"
@@ -417,6 +468,9 @@ jobs:
           - name: Payments
             dockerfile: Payments/Dockerfile
             tag: otus-payments:ci
+          - name: FraudStub
+            dockerfile: FraudStub/Dockerfile
+            tag: otus-fraud-stub:ci
 
     steps:
       - name: Checkout

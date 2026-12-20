@@ -28,6 +28,13 @@ public sealed class InMemoryTransferRepository : ITransferRepository
     public Task<Transfer?> GetAsync(Guid transferId, CancellationToken ct = default) =>
         Task.FromResult(Transfers.SingleOrDefault(transfer => transfer.Id == transferId));
 
+    public Task<IReadOnlyCollection<Transfer>> GetByUserAsync(Guid fromUserId, int limit, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyCollection<Transfer>>(Transfers
+            .Where(transfer => transfer.FromUserId == fromUserId)
+            .OrderByDescending(transfer => transfer.CreatedAt)
+            .Take(limit)
+            .ToArray());
+
     public Task AddAsync(Transfer transfer, CancellationToken ct = default)
     {
         Transfers.Add(transfer);
@@ -42,6 +49,17 @@ public sealed class InMemoryOutboxRepository : IOutboxRepository
     public Task AddAsync(OutboxMessage message, CancellationToken ct = default)
     {
         Messages.Add(message);
+        return Task.CompletedTask;
+    }
+}
+
+public sealed class InMemoryTransferAuditRepository : ITransferAuditRepository
+{
+    public List<TransferAuditEntry> Entries { get; } = [];
+
+    public Task AddAsync(TransferAuditEntry entry, CancellationToken ct = default)
+    {
+        Entries.Add(entry);
         return Task.CompletedTask;
     }
 }

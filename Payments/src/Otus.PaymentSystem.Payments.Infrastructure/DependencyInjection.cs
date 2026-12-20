@@ -19,6 +19,7 @@ public static class DependencyInjection
         services.AddScoped<ITransferRepository, EfTransferRepository>();
         services.AddScoped<IIdempotencyRepository, EfIdempotencyRepository>();
         services.AddScoped<IOutboxRepository, EfOutboxRepository>();
+        services.AddScoped<ITransferAuditRepository, EfTransferAuditRepository>();
         services.AddScoped<IPaymentsUnitOfWork, PaymentsUnitOfWork>();
         services.AddSingleton(TimeProvider.System);
 

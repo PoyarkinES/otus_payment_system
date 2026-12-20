@@ -8,6 +8,7 @@ public sealed class PaymentsDbContext(DbContextOptions<PaymentsDbContext> option
     public DbSet<Transfer> Transfers => Set<Transfer>();
     public DbSet<IdempotencyRecord> IdempotencyKeys => Set<IdempotencyRecord>();
     public DbSet<OutboxMessage> Outbox => Set<OutboxMessage>();
+    public DbSet<TransferAuditEntry> TransferAudit => Set<TransferAuditEntry>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

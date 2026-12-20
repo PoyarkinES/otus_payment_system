@@ -104,7 +104,7 @@
 
 ## Демо-стек (Docker Compose, GHCR)
 
-`docker-compose.yml` запускает PostgreSQL 17 и Identity, Wallets и Gateway. Три образа приложений — **публичные GHCR-образы с тегом `latest`**; в Compose включён `pull_policy: always`, поэтому `docker compose pull && up -d` поднимает свежую версию. Одноразовый `wallets-db-bootstrap` создаёт отдельную БД `otus_wallets` в уже работающем PostgreSQL и не требует удалять существующий volume. Локальный код при этом не собирается; токены GitHub/NuGet для запуска не нужны. Наружу открыт только Gateway — сервисы и БД доступны лишь внутри сети compose.
+`docker-compose.yml` запускает PostgreSQL 17, Redis, RabbitMQ 4.0, сервисы Identity, Wallets, Payments, Gateway и заглушку Fraud. Образы приложений (Identity, Wallets, Payments, Gateway, заглушка Fraud и веб-клиент) — **публичные GHCR-образы с тегом `latest`**; в Compose включён `pull_policy: always`, поэтому `docker compose pull && up -d` поднимает свежую версию. Одноразовые `wallets-db-bootstrap` и `payments-db-bootstrap` создают отдельные БД `otus_wallets` и `otus_payments` в уже работающем PostgreSQL и не требуют удалять существующий volume. Локальный код при этом не собирается; токены GitHub/NuGet для запуска не нужны. Наружу открыт только Gateway (8080), RabbitMQ Management UI — только на `127.0.0.1:15672` (на удалённом хосте — через SSH-туннель); Redis и AMQP 5672 доступны лишь внутри сети compose.
 
 ```powershell
 # если .env ещё нет
@@ -117,10 +117,11 @@ Invoke-RestMethod http://localhost:8080/bff/health | ConvertTo-Json
 ```
 
 - Вход: `http://localhost:8080`, демо-админ `admin@otus.local` / `AdminP@ssw0rd`.
-- Bootstrap пропускает создание `otus_wallets`, если эта БД уже существует; `Wallets` применяет её схему на старте (`Database__AutoMigrate=true`). Миграции Identity также применяются при старте; в обычном `dotnet run` их по-прежнему накатывают через `dotnet ef database update`.
+- Bootstrap пропускает создание `otus_wallets`/`otus_payments`, если БД уже существуют; `Wallets` и `Payments` применяют свои схемы на старте (`Database__AutoMigrate=true`). Миграции Identity также применяются при старте; в обычном `dotnet run` их по-прежнему накатывают через `dotnet ef database update`.
+- Вместо настоящего Fraud в стеке — заглушка `FraudStub/` (сервис `fraud`, образ `otus-payment-system-fraud-stub`): `POST /fraud/check` блокирует переводы от 900, `GET /fraud/settings` отдаёт порог `fallbackThreshold=900` для fallback-режима Payments. Redis (сервис `redis`) нужен только Payments — кэш eligibility.
 - Используй явный `-f docker-compose.yml`, чтобы не подмешивать `docker-compose.override.yml` (он публикует postgres на 5434 и может конфликтовать с dev-контейнером `otus-postgres`).
-- Для локальных изменений кода используй `docker compose -f docker-compose.dev.yml up -d` (только PostgreSQL) и `dotnet run`; `docker-compose.yml` — только готовые образы.
-- Ручной workflow публикации образов собирает Identity, Gateway и Wallets и обновляет их тег `latest` в GHCR. Compose с `pull_policy: always` забирает его при следующем `pull/up`; отдельный PR с SHA-тегами не нужен.
+- Для локальных изменений кода используй `docker compose -f docker-compose.dev.yml up -d` (PostgreSQL и Redis) и `dotnet run`; `docker-compose.yml` — только готовые образы.
+- Ручной workflow публикации образов собирает Identity, Gateway, Wallets, Payments, заглушку Fraud и веб-клиент и обновляет их тег `latest` в GHCR. Compose с `pull_policy: always` забирает его при следующем `pull/up`; отдельный PR с SHA-тегами не нужен.
 
 Пошаговые сценарии: [M1 — Identity и Gateway](./docs/demo-m1.ru.md) и [M2 — регистрация, кошелёк, пополнение, hold, confirm и история](./docs/demo-m2.ru.md). Уровни тестов и что проверяет CI: [docs/testing-strategy.ru.md](./docs/testing-strategy.ru.md).
 

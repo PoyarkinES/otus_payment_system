@@ -76,6 +76,18 @@ builder.Services.AddSwaggerGen(options =>
             .ToList()
     });
 
+    // В Development Execute из Swagger-UI бьёт в сам сервис: страница открыта на его
+    // порту, а запрос на другой порт браузер блокирует по CORS. Первым сервером
+    // Swagger-UI использует его по умолчанию.
+    if (builder.Environment.IsDevelopment())
+    {
+        options.AddServer(new OpenApiServer
+        {
+            Url = "http://localhost:5100",
+            Description = "Identity (local, для Execute из Swagger)"
+        });
+    }
+
     // Публичный адрес — Gateway, а не сам Identity: клиент не должен знать внутренние порты.
     options.AddServer(new OpenApiServer
     {

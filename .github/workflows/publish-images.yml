@@ -27,6 +27,8 @@ jobs:
             dockerfile: Wallets/Dockerfile
           - image: otus-payment-system-payments
             dockerfile: Payments/Dockerfile
+          - image: otus-payment-system-fraud-stub
+            dockerfile: FraudStub/Dockerfile
           - image: otus-payment-system-client
             dockerfile: Client/Dockerfile
 

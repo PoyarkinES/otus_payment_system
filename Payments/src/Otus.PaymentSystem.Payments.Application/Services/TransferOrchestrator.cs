@@ -10,6 +10,7 @@ namespace Otus.PaymentSystem.Payments.Application.Services;
 public sealed class TransferOrchestrator(
     ITransferRepository transfers,
     IOutboxRepository outbox,
+    ITransferAuditRepository audit,
     IPaymentsUnitOfWork unitOfWork,
     IWalletsClient wallets,
     IFraudClient fraud,
@@ -69,8 +70,9 @@ public sealed class TransferOrchestrator(
             var hold = await RetryAsync(
                 () => wallets.PlaceHoldAsync(walletId, transfer, item.AccessToken, item.CorrelationId, cancellationToken),
                 cancellationToken);
+            var fromStatus = transfer.Status;
             transfer.MarkHeld(hold.HoldId, hold.WalletId, item.CorrelationId);
-            await SaveTransferAsync(transfer, cancellationToken);
+            await SaveTransferAsync(transfer, fromStatus, item.CorrelationId, cancellationToken);
         }
         catch (WalletOperationException exception) when (exception.StatusCode is 404 or 403 or 401 or 409)
         {
@@ -124,14 +126,16 @@ public sealed class TransferOrchestrator(
         try
         {
             await RetryActionAsync(() => wallets.ConfirmHoldAsync(transfer.HoldId!.Value, item.AccessToken, item.CorrelationId, cancellationToken), cancellationToken);
+            var fromStatus = transfer.Status;
             transfer.Complete(item.CorrelationId);
-            await SaveTransferAsync(transfer, cancellationToken);
+            await SaveTransferAsync(transfer, fromStatus, item.CorrelationId, cancellationToken);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             logger.LogWarning(exception, "Confirm outcome is unknown for transfer {TransferId}", transfer.Id);
+            var fromStatus = transfer.Status;
             transfer.MarkConfirming();
-            await SaveTransferAsync(transfer, cancellationToken);
+            await SaveTransferAsync(transfer, fromStatus, item.CorrelationId, cancellationToken);
         }
     }
 
@@ -144,8 +148,9 @@ public sealed class TransferOrchestrator(
         catch (WalletOperationException exception) when (exception.StatusCode == 409)
         {
             logger.LogWarning(exception, "Release returned conflict for transfer {TransferId}; manual reconciliation required", transfer.Id);
+            var fromStatus = transfer.Status;
             transfer.MarkConfirming();
-            await SaveTransferAsync(transfer, cancellationToken);
+            await SaveTransferAsync(transfer, fromStatus, item.CorrelationId, cancellationToken);
             return;
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
@@ -160,15 +165,17 @@ public sealed class TransferOrchestrator(
 
     private async Task FailAsync(Transfer transfer, string code, string message, Guid correlationId, CancellationToken cancellationToken)
     {
+        var fromStatus = transfer.Status;
         transfer.Fail(code, message, correlationId);
-        await SaveTransferAsync(transfer, cancellationToken);
+        await SaveTransferAsync(transfer, fromStatus, correlationId, cancellationToken);
     }
 
-    private async Task SaveTransferAsync(Transfer transfer, CancellationToken cancellationToken)
+    private async Task SaveTransferAsync(Transfer transfer, TransferStatus fromStatus, Guid correlationId, CancellationToken cancellationToken)
     {
         foreach (var domainEvent in transfer.Events)
             await outbox.AddAsync(OutboxMessage.Create(domainEvent), cancellationToken);
 
+        await audit.AddAsync(TransferAuditEntry.Create(transfer, fromStatus, correlationId), cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         transfer.ClearEvents();
     }

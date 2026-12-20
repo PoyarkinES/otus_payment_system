@@ -8,11 +8,17 @@
 import { HttpResponse, http } from 'msw';
 import type { HttpResponseResolver, RequestHandlerOptions } from 'msw';
 
-import type { BffHealthResult, BffMeResult, BffWalletsResult } from '../../model';
+import type {
+    BffHealthResult,
+    BffMeResult,
+    BffTransfersResult,
+    BffWalletsResult,
+} from '../../model';
 
 import {
     getBffHealthResponseMock,
     getBffMeResponseMock,
+    getBffTransfersResponseMock,
     getBffWalletsResponseMock,
 } from './bff.faker';
 
@@ -20,6 +26,7 @@ export {
     getBffMeResponseMock,
     getBffHealthResponseMock,
     getBffWalletsResponseMock,
+    getBffTransfersResponseMock,
 } from './bff.faker';
 
 export const getBffMeMockHandler = (
@@ -91,8 +98,33 @@ export const getBffWalletsMockHandler = (
         options,
     );
 };
+
+export const getBffTransfersMockHandler = (
+    overrideResponse?:
+        | BffTransfersResult
+        | ((
+              info: Parameters<HttpResponseResolver>[0],
+          ) => Promise<BffTransfersResult> | BffTransfersResult),
+    options?: RequestHandlerOptions,
+) => {
+    return http.get(
+        '*/bff/transfers',
+        async (info: Parameters<HttpResponseResolver>[0]) => {
+            return HttpResponse.json(
+                overrideResponse !== undefined
+                    ? typeof overrideResponse === 'function'
+                        ? await overrideResponse(info)
+                        : overrideResponse
+                    : getBffTransfersResponseMock(),
+                { status: 200 },
+            );
+        },
+        options,
+    );
+};
 export const getBffMock = () => [
     getBffMeMockHandler(),
     getBffHealthMockHandler(),
     getBffWalletsMockHandler(),
+    getBffTransfersMockHandler(),
 ];

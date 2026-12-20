@@ -17,6 +17,7 @@ public class CreateTransferCommandHandlerTests
     private readonly InMemoryIdempotencyRepository _idempotency = new();
     private readonly InMemoryTransferRepository _transfers = new();
     private readonly InMemoryOutboxRepository _outbox = new();
+    private readonly InMemoryTransferAuditRepository _audit = new();
     private readonly CountingUnitOfWork _unitOfWork = new();
     private readonly CapturingWorkChannel _channel = new();
 
@@ -34,6 +35,23 @@ public class CreateTransferCommandHandlerTests
         Assert.Contains(_outbox.Messages, message => message.EventType == nameof(TransferCreated));
         Assert.Single(_channel.Items);
         Assert.Equal(IdempotencyState.Completed, _idempotency.Records[0].State);
+    }
+
+    [Fact]
+    public async Task Handle_NewRequest_AddsAuditEntryAtomicallyWithTransfer()
+    {
+        var handler = CreateHandler();
+
+        await handler.Handle(Command("key-1"), CancellationToken.None);
+
+        var entry = Assert.Single(_audit.Entries);
+        Assert.Equal(_transfers.Transfers[0].Id, entry.TransferId);
+        Assert.Equal(From, entry.ActorUserId);
+        Assert.Equal("TransferCreated", entry.EventType);
+        Assert.Null(entry.FromStatus);
+        Assert.Equal("Created", entry.ToStatus);
+        // Аудит, outbox и transfer сохраняются одним SaveChanges — единая транзакция.
+        Assert.Equal(2, _unitOfWork.SaveCount);
     }
 
     [Fact]
@@ -121,6 +139,7 @@ public class CreateTransferCommandHandlerTests
             racingRepo,
             new InMemoryTransferRepository(),
             new InMemoryOutboxRepository(),
+            new InMemoryTransferAuditRepository(),
             new CountingUnitOfWork { OnSave = _ => new IdempotencyConflictException("duplicate") },
             Substitute.For<IUserEligibilityCache>(),
             Substitute.For<IUserEligibilityClient>(),
@@ -146,6 +165,7 @@ public class CreateTransferCommandHandlerTests
             _idempotency,
             _transfers,
             _outbox,
+            _audit,
             _unitOfWork,
             cache,
             client,

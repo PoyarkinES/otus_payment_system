@@ -226,6 +226,15 @@ builder.Services.AddHttpClient(BffEndpoints.WalletsClientName, client =>
     client.Timeout = TimeSpan.FromSeconds(5);
 });
 
+string paymentsAddress = builder.Configuration["ReverseProxy:Clusters:payments:Destinations:primary:Address"]
+                         ?? "http://localhost:5301/";
+
+builder.Services.AddHttpClient(BffEndpoints.PaymentsClientName, client =>
+{
+    client.BaseAddress = new Uri(paymentsAddress, UriKind.Absolute);
+    client.Timeout = TimeSpan.FromSeconds(5);
+});
+
 WebApplication app = builder.Build();
 
 // Порядок: correlation -> логи -> 500 -> пустые 4xx/5xx -> CORS -> auth -> X-User-Id -> authorization.

@@ -7,7 +7,12 @@
  */
 import { faker } from '@faker-js/faker';
 
-import type { BffHealthResult, BffMeResult, BffWalletsResult } from '../../model';
+import type {
+    BffHealthResult,
+    BffMeResult,
+    BffTransfersResult,
+    BffWalletsResult,
+} from '../../model';
 
 export const getBffMeResponseMock = (
     overrideResponse: Partial<Extract<BffMeResult, object>> = {},
@@ -65,6 +70,35 @@ export const getBffWalletsResponseMock = (
             available: faker.number.float({ fractionDigits: 2 }),
             held: faker.number.float({ fractionDigits: 2 }),
             total: faker.number.float({ fractionDigits: 2 }),
+        }),
+    ),
+    ...overrideResponse,
+});
+
+export const getBffTransfersResponseMock = (
+    overrideResponse: Partial<Extract<BffTransfersResult, object>> = {},
+): BffTransfersResult => ({
+    transfers: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(
+        () => ({
+            id: faker.string.uuid(),
+            fromUserId: faker.string.uuid(),
+            toUserId: faker.string.uuid(),
+            amount: faker.number.float({ fractionDigits: 2 }),
+            currency: faker.string.alpha({ length: { min: 10, max: 20 } }),
+            status: faker.string.alpha({ length: { min: 10, max: 20 } }),
+            failureCode: faker.helpers.arrayElement([
+                faker.string.alpha({ length: { min: 10, max: 20 } }),
+                null,
+            ]),
+            failureMessage: faker.helpers.arrayElement([
+                faker.string.alpha({ length: { min: 10, max: 20 } }),
+                null,
+            ]),
+            createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z',
+            completedAt: faker.helpers.arrayElement([
+                faker.date.past().toISOString().slice(0, 19) + 'Z',
+                null,
+            ]),
         }),
     ),
     ...overrideResponse,

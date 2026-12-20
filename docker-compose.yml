@@ -1,4 +1,5 @@
-# Демо-стек: PostgreSQL 17 + Identity + Wallets + Gateway + RabbitMQ; образы приложений — из GHCR.
+# Демо-стек: PostgreSQL 17 + Redis + Identity + Wallets + Payments + Gateway + RabbitMQ + заглушка Fraud;
+# образы приложений — из GHCR.
 # Единственная точка входа для клиента — Gateway (8080), как в architecture.md.
 # Наружу опубликованы 8080 (Gateway) и 15672 (RabbitMQ Management UI, только localhost).
 # Для удалённого стенда используйте SSH-туннель; не публикуйте Management UI в интернет.
@@ -7,7 +8,7 @@
 # Запуск:      docker compose -f docker-compose.yml pull
 #              docker compose -f docker-compose.yml up -d
 # Демо:        http://localhost:8080/health, http://localhost:8080/bff/health
-# Локальная разработка: docker-compose.dev.yml (PostgreSQL) + dotnet run;
+# Локальная разработка: docker-compose.dev.yml (PostgreSQL и Redis) + dotnet run;
 # этот файл локальный код не собирает.
 # С docker-compose.override.yml: docker compose -f docker-compose.yml up -d
 # (override публикует postgres на 5434 и конфликтует с dev-контейнером otus-postgres).
@@ -23,6 +24,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     # Порт наружу не публикуем: БД нужна только сервисам внутри сети compose.
+    # Volume identity-db хранит весь PostgreSQL: базы Identity, Wallets и Payments.
     volumes:
       - identity-db:/var/lib/postgresql/data
     healthcheck:
@@ -67,6 +69,49 @@ services:
         else
           createdb --maintenance-db=postgres --owner="$$PGUSER" otus_wallets
         fi
+
+  payments-db-bootstrap:
+    image: postgres:17
+    restart: "no"
+    environment:
+      PGHOST: postgres
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        if [ "$$(psql -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = 'otus_payments'")" = "1" ]; then
+          echo "Database otus_payments already exists."
+        else
+          createdb --maintenance-db=postgres --owner="$$PGUSER" otus_payments
+        fi
+
+  redis:
+    image: redis:7
+    restart: unless-stopped
+    # Порт наружу не публикуем: Redis нужен только Payments (кэш eligibility).
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # Заглушка вместо настоящего Fraud (папка Fraud/ ещё каркас): контракт check/settings.
+  fraud:
+    image: ghcr.io/poyarkines/otus-payment-system-fraud-stub:latest
+    pull_policy: always
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
 
   identity:
     image: ghcr.io/poyarkines/otus-payment-system-identity:latest
@@ -119,6 +164,37 @@ services:
       retries: 20
       start_period: 20s
 
+  payments:
+    image: ghcr.io/poyarkines/otus-payment-system-payments:latest
+    pull_policy: always
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__PaymentsDb: "Host=postgres;Port=5432;Database=otus_payments;Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}"
+      Database__AutoMigrate: "true"
+      Jwt__JwksUri: http://identity:8080/.well-known/jwks.json
+      Services__Identity: http://identity:8080/
+      Services__Wallets: http://wallets:8080/
+      Services__Fraud: http://fraud:8080/
+      Redis__ConnectionString: redis:6379
+    depends_on:
+      payments-db-bootstrap:
+        condition: service_completed_successfully
+      identity:
+        condition: service_healthy
+      wallets:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      fraud:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 20s
+
   gateway:
     image: ghcr.io/poyarkines/otus-payment-system-gateway:latest
     pull_policy: always
@@ -128,14 +204,17 @@ services:
       # Имя сервиса вместо localhost: адрес Identity нужен и прокси, и /bff/health.
       ReverseProxy__Clusters__identity__Destinations__primary__Address: http://identity:8080/
       ReverseProxy__Clusters__wallets__Destinations__primary__Address: http://wallets:8080/
+      # Тот же адрес, что в appsettings, но с именем сервиса: нужен и прокси /api/transfers,
+      # и BFF-клиенту /bff/transfers.
+      ReverseProxy__Clusters__payments__Destinations__primary__Address: http://payments:8080/
       Jwt__JwksUri: http://identity:8080/.well-known/jwks.json
     ports:
       - "8080:8080"
     depends_on:
       identity:
         condition: service_healthy
-      # Wallets не блокирует старт Gateway: его маршруты могут временно
-      # отвечать 502/503, пока Wallets поднимается. Health Wallets проверяется отдельно.
+      # Wallets и Payments не блокируют старт Gateway: их маршруты могут временно
+      # отвечать 502/503, пока сервисы поднимаются. Их health проверяется отдельно.
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8080/bff/health"]
       interval: 10s
@@ -159,4 +238,5 @@ services:
 
 volumes:
   identity-db:
+  redis-data:
   rabbitmq-data:

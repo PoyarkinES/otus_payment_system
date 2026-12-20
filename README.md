@@ -99,7 +99,7 @@ See [ADR 0001](./docs/adr/0001-api-gateway.md).
 
 ## Compose demo stack
 
-`docker-compose.yml` runs PostgreSQL 17, RabbitMQ 4.0, Identity, Wallets and Gateway. The three application images are public GHCR images on the mutable `latest` tag; Compose uses `pull_policy: always`, so `docker compose pull && up -d` picks up the newest build. The one-shot `wallets-db-bootstrap` service creates the separate `otus_wallets` database in the existing PostgreSQL instance; it is safe to run with a persistent volume and does not reset Identity data. Gateway is published on port `8080`; RabbitMQ Management UI is bound to `127.0.0.1:15672` only. On a remote host, use an SSH tunnel instead of exposing the management port publicly.
+`docker-compose.yml` runs PostgreSQL 17, Redis, RabbitMQ 4.0, Identity, Wallets, Payments, Gateway and the Fraud stub. The application images (Identity, Wallets, Payments, Gateway, the Fraud stub and the web client) are public GHCR images on the mutable `latest` tag; Compose uses `pull_policy: always`, so `docker compose pull && up -d` picks up the newest build. The one-shot `wallets-db-bootstrap` and `payments-db-bootstrap` services create the separate `otus_wallets` and `otus_payments` databases in the existing PostgreSQL instance; they are safe to run with a persistent volume and do not reset existing data. Gateway is published on port `8080`; RabbitMQ Management UI is bound to `127.0.0.1:15672` only (on a remote host, use an SSH tunnel instead of exposing the management port publicly). Redis and AMQP 5672 stay on the Compose network.
 
 ```powershell
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
@@ -109,9 +109,9 @@ docker compose -f docker-compose.yml ps -a
 Invoke-RestMethod http://localhost:8080/bff/health | ConvertTo-Json
 ```
 
-The demo uses published images and does not build local code or require GitHub/NuGet tokens. Wallets migrations run at startup (`Database__AutoMigrate=true`). The full M2 flow is in [docs/demo-m2.en.md](./docs/demo-m2.en.md); the M1 Identity/Gateway walkthrough is currently available in [Russian](./docs/demo-m1.ru.md).
+The demo uses published images and does not build local code or require GitHub/NuGet tokens. Wallets and Payments migrations run at startup (`Database__AutoMigrate=true`). The `fraud` service is the `FraudStub/` stub: `POST /fraud/check` blocks transfers of 900 or more, and `GET /fraud/settings` returns `fallbackThreshold=900` for the Payments fallback mode; Redis is used only by Payments for the eligibility cache. The full M2 flow is in [docs/demo-m2.en.md](./docs/demo-m2.en.md); the M1 Identity/Gateway walkthrough and the M3 transfers flow ([docs/demo-m3.ru.md](./docs/demo-m3.ru.md)) are currently available in [Russian](./docs/demo-m1.ru.md).
 
-The manual image-publishing workflow verifies the published GHCR manifests and opens or updates a pull request with the new SHA tags in `docker-compose.yml`. CI is dispatched for that pull request; the demo stack picks up the images after review and merge.
+The manual image-publishing workflow builds Identity, Gateway, Wallets, Payments, the Fraud stub and the web client and updates their `latest` tag in GHCR. Compose with `pull_policy: always` picks it up on the next `pull/up`; no separate SHA-tag PR is needed.
 
 ## Web client
 
@@ -137,7 +137,7 @@ Folder map, commands and what to do after an API change: [Client/README.md](./Cl
 | M0 (October 2026) | Scaffold, docs, Identity MVP — **actuals** |
 | M1 (November 2026) | API Gateway/BFF, PostgreSQL, refresh/logout, CI tests, Docker |
 | M2 (December 2026) | Wallets: `available`/`held`, top-up/withdraw, holds, history, optimistic locking — **done** (closed 27.11.2026) |
-| M3 (January 2027) | Transfers: idempotency, Redis recipient cache, hold/confirm/release, audit, outbox |
+| M3 (January 2027) | Transfers: idempotency, Redis recipient cache, hold/confirm/release, audit, outbox — **done** (closed 18.12.2026) |
 | M4 (February 2027) | RabbitMQ, Audit Service, Notifications Service |
 | M5 (March 2027) | Fraud: limits, velocity, fallback, blacklist, risk scoring |
 | M6 (April 2027) | Merchant Payments: API keys, webhooks, refunds, release 1.0 |
@@ -154,13 +154,14 @@ Gateway → PostgreSQL → Wallets (+ holds) → Transfers (Redis, hold, Fraud s
 ## Status
 
 - **Identity MVP** is done: registration, login, JWT, roles, profile, block/unblock, PostgreSQL + migrations, unit tests.
-- **Gateway** exposes YARP routes and BFF `/bff/me`, `/bff/health`, `/bff/wallets`; the wallet summary includes per-currency totals and recent operations.
+- **Gateway** exposes YARP routes (including authenticated `/api/transfers`) and BFF `/bff/me`, `/bff/health`, `/bff/wallets`, `/bff/transfers`; the wallet summary includes per-currency totals and recent operations.
 - **Wallets (#52)** implements balances, holds, ledger history and owner-only wallet listing.
-- **Verified Gateway tests:** 34 Host/unit/web tests and 11 Gateway E2E tests against in-process Wallets + PostgreSQL.
-- **CI** builds solutions, runs tests and checks OpenAPI drift; Gateway E2E was verified locally with `WALLETS_API_TEST_DB`.
+- **Payments (#56, #57, #172)** implements transfers: state machine (`Created → Held → Confirming → Completed/Failed`), `Idempotency-Key`, Wallets holds, Fraud check with fallback, Redis eligibility cache, audit and outbox written in one transaction; demo — [docs/demo-m3.ru.md](./docs/demo-m3.ru.md), retro — [docs/retro-m3.ru.md](./docs/retro-m3.ru.md).
+- **Verified tests:** Payments — 67 (46 unit, 6 PostgreSQL persistence, 15 Host integration on PostgreSQL); Gateway — 61 (46 unit, 15 integration on PostgreSQL, including 3 full-stack transfers E2E through Gateway with real Identity JWTs); Identity — 108; Wallets — 103; Shared — 18.
+- **CI** builds solutions, runs unit, PostgreSQL integration and Gateway E2E tests, and checks OpenAPI drift for Identity, Gateway and Payments.
 - **Web client (#82–#86):** Authentication, profile, wallet overview and paginated history, administrator-only system status, and client CI checks.
 - **Wallets events (M4W13, #169):** outbox and RabbitMQ publisher are in place; smoke on the stand — [docs/demo-m4.ru.md](./docs/demo-m4.ru.md).
-- **Next:** Payments wiring through Gateway and Compose, their outbox publisher and integration tests; Redis on the stand, Fraud and Merchant Payments remain future stages.
+- **Next (M4):** Payments outbox publisher and RabbitMQ publishing, Audit and Notifications services; real Fraud and Merchant Payments remain future stages.
 - **Post-1.0:** KYC/Onboarding (MongoDB + MinIO + gRPC), does not block 1.0.
 
 Current status and task order: pinned issue [#70](https://github.com/PoyarkinES/otus_payment_system/issues/70).
