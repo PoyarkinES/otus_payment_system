@@ -21,6 +21,8 @@ import type {
 import type {
     BffHealthResult,
     BffMeResult,
+    BffTransfersParams,
+    BffTransfersResult,
     BffWalletsParams,
     BffWalletsResult,
     ProblemDetails,
@@ -485,6 +487,195 @@ export function useBffWallets<
     queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
     const queryOptions = getBffWalletsQueryOptions(params, options);
+
+    const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+        queryKey: DataTag<QueryKey, TData, TError>;
+    };
+
+    return withQueryKey(query, queryOptions.queryKey);
+}
+
+export type bffTransfersResponse200 = {
+    data: BffTransfersResult;
+    status: 200;
+};
+
+export type bffTransfersResponse400 = {
+    data: ProblemDetails;
+    status: 400;
+};
+
+export type bffTransfersResponse401 = {
+    data: ProblemDetails;
+    status: 401;
+};
+
+export type bffTransfersResponse429 = {
+    data: ProblemDetails;
+    status: 429;
+};
+
+export type bffTransfersResponse502 = {
+    data: ProblemDetails;
+    status: 502;
+};
+
+export type bffTransfersResponse503 = {
+    data: ProblemDetails;
+    status: 503;
+};
+
+export type bffTransfersResponseSuccess = bffTransfersResponse200 & {
+    headers: Headers;
+};
+export type bffTransfersResponseError = (
+    | bffTransfersResponse400
+    | bffTransfersResponse401
+    | bffTransfersResponse429
+    | bffTransfersResponse502
+    | bffTransfersResponse503
+) & {
+    headers: Headers;
+};
+
+export type bffTransfersResponse = bffTransfersResponseSuccess | bffTransfersResponseError;
+
+export const getBffTransfersUrl = (params?: BffTransfersParams) => {
+    const normalizedParams = new URLSearchParams();
+
+    Object.entries(params || {}).forEach(([key, value]) => {
+        if (value !== undefined) {
+            normalizedParams.append(key, value === null ? 'null' : String(value));
+        }
+    });
+
+    const stringifiedParams = normalizedParams.toString();
+
+    return stringifiedParams.length > 0 ? `/bff/transfers?${stringifiedParams}` : `/bff/transfers`;
+};
+
+/**
+ * Возвращает переводы пользователя от новых к старым. limit по умолчанию равен 20; допустимый диапазон — 1..100.
+ * @summary История переводов пользователя
+ */
+export const bffTransfers = async (
+    params?: BffTransfersParams,
+    options?: Parameters<typeof apiFetch>[1],
+): Promise<bffTransfersResponse> => {
+    return apiFetch<bffTransfersResponse>(getBffTransfersUrl(params), {
+        ...options,
+        method: 'GET',
+    });
+};
+
+export const getBffTransfersQueryKey = (params?: BffTransfersParams) => {
+    return [`/bff/transfers`, ...(params ? [params] : [])] as const;
+};
+
+export const getBffTransfersQueryOptions = <
+    TData = Awaited<ReturnType<typeof bffTransfers>>,
+    TError = ErrorType<ProblemDetails>,
+>(
+    params?: BffTransfersParams,
+    options?: {
+        query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof bffTransfers>>, TError, TData>>;
+        request?: SecondParameter<typeof apiFetch>;
+    },
+) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey = queryOptions?.queryKey ?? getBffTransfersQueryKey(params);
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof bffTransfers>>> = ({ signal }) =>
+        bffTransfers(params, { signal, ...requestOptions });
+
+    return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+        Awaited<ReturnType<typeof bffTransfers>>,
+        TError,
+        TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type BffTransfersQueryResult = NonNullable<Awaited<ReturnType<typeof bffTransfers>>>;
+export type BffTransfersQueryError = ErrorType<ProblemDetails>;
+
+/**
+ * Возвращает переводы пользователя от новых к старым. limit по умолчанию равен 20; допустимый диапазон — 1..100.
+ * @summary История переводов пользователя
+ */
+export function useBffTransfers<
+    TData = Awaited<ReturnType<typeof bffTransfers>>,
+    TError = ErrorType<ProblemDetails>,
+>(
+    params: undefined | BffTransfersParams,
+    options: {
+        query: Partial<UseQueryOptions<Awaited<ReturnType<typeof bffTransfers>>, TError, TData>> &
+            Pick<
+                DefinedInitialDataOptions<
+                    Awaited<ReturnType<typeof bffTransfers>>,
+                    TError,
+                    Awaited<ReturnType<typeof bffTransfers>>
+                >,
+                'initialData'
+            >;
+        request?: SecondParameter<typeof apiFetch>;
+    },
+    queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * Возвращает переводы пользователя от новых к старым. limit по умолчанию равен 20; допустимый диапазон — 1..100.
+ * @summary История переводов пользователя
+ */
+export function useBffTransfers<
+    TData = Awaited<ReturnType<typeof bffTransfers>>,
+    TError = ErrorType<ProblemDetails>,
+>(
+    params?: BffTransfersParams,
+    options?: {
+        query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof bffTransfers>>, TError, TData>> &
+            Pick<
+                UndefinedInitialDataOptions<
+                    Awaited<ReturnType<typeof bffTransfers>>,
+                    TError,
+                    Awaited<ReturnType<typeof bffTransfers>>
+                >,
+                'initialData'
+            >;
+        request?: SecondParameter<typeof apiFetch>;
+    },
+    queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * Возвращает переводы пользователя от новых к старым. limit по умолчанию равен 20; допустимый диапазон — 1..100.
+ * @summary История переводов пользователя
+ */
+export function useBffTransfers<
+    TData = Awaited<ReturnType<typeof bffTransfers>>,
+    TError = ErrorType<ProblemDetails>,
+>(
+    params?: BffTransfersParams,
+    options?: {
+        query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof bffTransfers>>, TError, TData>>;
+        request?: SecondParameter<typeof apiFetch>;
+    },
+    queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * Возвращает переводы пользователя от новых к старым. limit по умолчанию равен 20; допустимый диапазон — 1..100.
+ * @summary История переводов пользователя
+ */
+export function useBffTransfers<
+    TData = Awaited<ReturnType<typeof bffTransfers>>,
+    TError = ErrorType<ProblemDetails>,
+>(
+    params?: BffTransfersParams,
+    options?: {
+        query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof bffTransfers>>, TError, TData>>;
+        request?: SecondParameter<typeof apiFetch>;
+    },
+    queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+    const queryOptions = getBffTransfersQueryOptions(params, options);
 
     const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
         queryKey: DataTag<QueryKey, TData, TError>;
