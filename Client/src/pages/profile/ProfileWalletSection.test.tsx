@@ -26,7 +26,9 @@ describe('wallet in the profile', () => {
 
         await signIn('new-wallet@example.test');
         await user.click(await screen.findByRole('button', createWallet));
-        const wallet = await screen.findByText(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i);
+        const wallet = await within(screen.getByRole('region', { name: 'Кошелёк' })).findByText(
+            /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i,
+        );
         expect(wallet).toBeVisible();
         expect(screen.getByText('RUB')).toBeVisible();
         expect(screen.queryByRole('button', createWallet)).not.toBeInTheDocument();

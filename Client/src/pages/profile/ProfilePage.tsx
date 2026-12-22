@@ -36,6 +36,7 @@ export function ProfilePage() {
                     <>
                         <ProfileDetails
                             email={claims.email}
+                            userId={claims.userId}
                             roleLabel={roleLabel(claims.role)}
                             status={status}
                         />

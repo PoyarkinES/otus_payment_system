@@ -262,7 +262,7 @@ describe('WalletsPage', () => {
         );
         openPage();
 
-        await screen.findByRole('article', { name: 'Рублёвый кошелёк' });
+        await userEvent.click(await screen.findByText('Ручной резерв (демо)'));
         await user.type(screen.getByRole('spinbutton', { name: 'Сумма операции' }), '50');
         await user.type(screen.getByRole('textbox', { name: 'UUID получателя' }), 'not-a-guid');
         await user.click(screen.getByRole('button', { name: 'Зарезервировать' }));
@@ -275,7 +275,7 @@ describe('WalletsPage', () => {
         summary([{ ...rub, status: 'Frozen' }]);
         openPage();
 
-        await screen.findByRole('article', { name: 'Рублёвый кошелёк' });
+        await userEvent.click(await screen.findByText('Ручной резерв (демо)'));
 
         expect(screen.getByRole('button', { name: 'Пополнить' })).toBeDisabled();
         expect(screen.getByRole('button', { name: 'Списать' })).toBeDisabled();
@@ -311,7 +311,7 @@ describe('WalletsPage', () => {
         );
         openPage();
 
-        await screen.findByRole('article', { name: 'Рублёвый кошелёк' });
+        await userEvent.click(await screen.findByText('Ручной резерв (демо)'));
         await user.type(screen.getByRole('spinbutton', { name: 'Сумма операции' }), '50');
         await user.type(screen.getByRole('textbox', { name: 'UUID получателя' }), recipientId);
         await user.click(screen.getByRole('button', { name: 'Зарезервировать' }));
@@ -352,7 +352,7 @@ describe('WalletsPage', () => {
         );
         openPage();
 
-        await screen.findByRole('article', { name: 'Рублёвый кошелёк' });
+        await userEvent.click(await screen.findByText('Ручной резерв (демо)'));
         await user.type(screen.getByRole('spinbutton', { name: 'Сумма операции' }), '50');
         await user.type(screen.getByRole('textbox', { name: 'UUID получателя' }), recipientId);
         await user.click(screen.getByRole('button', { name: 'Зарезервировать' }));

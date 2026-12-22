@@ -33,7 +33,7 @@ export function ProfileDetails({ email, status, roleLabel, userId }: ProfileDeta
         <Paper
             component="dl"
             variant="outlined"
-            className="m-0 grid gap-5 p-5 sm:grid-cols-3 sm:p-6"
+            className="m-0 grid gap-5 p-5 sm:grid-cols-2 lg:grid-cols-4 sm:p-6"
         >
             <Detail label="Email" value={email || 'Не указан'} />
             {roleLabel && <Detail label="Роль" value={roleLabel} />}

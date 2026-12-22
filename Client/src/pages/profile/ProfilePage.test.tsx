@@ -80,6 +80,9 @@ describe('ProfilePage', () => {
                 within(screen.getByRole('main')).getByRole('button', { name: 'Выйти' }),
             ).toBeEnabled();
             expect(await screen.findByText('me@example.com')).toBeInTheDocument();
+            expect(screen.getByText('UUID пользователя').nextElementSibling).toHaveTextContent(
+                ownId,
+            );
             expect(screen.getByText(roleLabel)).toBeInTheDocument();
             expect(screen.getByText(statusLabel)).toBeInTheDocument();
             expect(screen.queryByText('Статус системы')).not.toBeInTheDocument();

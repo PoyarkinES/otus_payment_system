@@ -4,7 +4,11 @@ import {
     getBffHealthMockHandler,
     getBffMeMockHandler,
 } from '@/shared/api/generated/endpoints/bff/bff.msw';
-import type { BffWalletResult, BffWalletsResult } from '@/shared/api/generated/model';
+import type {
+    BffTransferResult,
+    BffWalletResult,
+    BffWalletsResult,
+} from '@/shared/api/generated/model';
 import { demoOperations } from './demoOperations';
 
 const demoId = '00000000-0000-4000-8000-000000000001';
@@ -13,6 +17,7 @@ const demoWalletId = '00000000-0000-4000-8000-000000000002';
 const accessToken = 'mock-access-token';
 let currentEmail = demoEmail;
 const accounts = new Map([[demoEmail, demoId]]);
+const transfers = new Map<string, BffTransferResult>();
 const wallets = new Map<string, BffWalletResult>([
     [
         demoEmail,
@@ -23,7 +28,7 @@ const wallets = new Map<string, BffWalletResult>([
             held: 3500,
             total: 87750,
             status: 'Active',
-            recentOperations: [],
+            recentOperations: [...demoOperations],
         },
     ],
 ]);
@@ -61,8 +66,9 @@ function walletProblem(status: number, title: string, detail: string) {
     );
 }
 
-function operationsFor(wallet: BffWalletResult) {
-    return wallet.id === demoWalletId ? demoOperations : (wallet.recentOperations ?? []);
+function outgoing() {
+    const userId = accountId(currentEmail);
+    return [...transfers.values()].reverse().filter((item) => item.fromUserId === userId);
 }
 
 export const handlers = [
@@ -84,7 +90,7 @@ export const handlers = [
         const wallet = wallets.get(currentEmail);
         return HttpResponse.json<BffWalletsResult>({
             wallets: wallet
-                ? [{ ...wallet, recentOperations: operationsFor(wallet).slice(0, limit) }]
+                ? [{ ...wallet, recentOperations: wallet.recentOperations.slice(0, limit) }]
                 : [],
             totals: wallet
                 ? [
@@ -118,7 +124,7 @@ export const handlers = [
         if (wallet !== wallets.get(currentEmail)) {
             return walletProblem(403, 'Forbidden', 'Доступ к чужой истории запрещён.');
         }
-        const history = operationsFor(wallet);
+        const history = wallet.recentOperations;
         const start = (page - 1) * pageSize;
         return HttpResponse.json({
             items: history.slice(start, start + pageSize),
@@ -149,6 +155,73 @@ export const handlers = [
         };
         wallets.set(email, wallet);
         return HttpResponse.json(wallet, { status: 201 });
+    }),
+    http.get('*/bff/transfers', ({ request }) => {
+        const limit = integerParameter(new URL(request.url).searchParams, 'limit', 20);
+        return HttpResponse.json({ transfers: outgoing().slice(0, limit) });
+    }),
+    http.get('*/api/transfers/:id', ({ params }) => {
+        const transfer = outgoing().find((item) => item.id === params.id);
+        return transfer
+            ? HttpResponse.json(transfer)
+            : walletProblem(404, 'Not Found', 'Перевод не найден.');
+    }),
+    http.post('*/api/transfers', async ({ request }) => {
+        const fromUserId = accountId(currentEmail);
+        const wallet = wallets.get(currentEmail);
+        const { toUserId, amount, currency } = (await request.json()) as Pick<
+            BffTransferResult,
+            'toUserId' | 'amount' | 'currency'
+        >;
+        const key = fromUserId + ':' + request.headers.get('Idempotency-Key');
+        const previous = transfers.get(key);
+        if (
+            previous &&
+            (previous.amount !== amount ||
+                previous.toUserId !== toUserId ||
+                previous.currency !== currency)
+        ) {
+            return walletProblem(
+                409,
+                'Conflict',
+                'Этот ключ уже использован для другого перевода.',
+            );
+        }
+        const id = previous?.id ?? crypto.randomUUID();
+        if (!previous) {
+            if (!wallet || wallet.available < amount)
+                return walletProblem(400, 'Bad Request', 'Недостаточно средств.');
+            const createdAt = new Date().toISOString();
+            const blocked = amount >= 900; // Порог локального FraudStub.
+            transfers.set(key, {
+                id,
+                fromUserId,
+                toUserId,
+                amount,
+                currency,
+                createdAt,
+                status: blocked ? 'Failed' : 'Completed',
+                failureCode: blocked ? 'FraudBlocked' : null,
+                completedAt: blocked ? null : createdAt,
+            });
+            if (!blocked) {
+                const balanceBefore = wallet.total;
+                wallet.available = Number((wallet.available - amount).toFixed(4));
+                wallet.total = Number((balanceBefore - amount).toFixed(4));
+                wallet.recentOperations.unshift({
+                    id: crypto.randomUUID(),
+                    referenceId: id,
+                    type: 'TransferOut',
+                    amount,
+                    currency,
+                    balanceBefore,
+                    balanceAfter: wallet.total,
+                    createdAt,
+                    description: 'Перевод получателю',
+                });
+            }
+        }
+        return HttpResponse.json({ transferId: id, status: 'Created' }, { status: 202 });
     }),
     http.post('*/api/identity/auth/register', async ({ request }) => {
         const { email } = (await request.json()) as { email: string };
