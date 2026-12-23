@@ -100,6 +100,10 @@ describe('LoginPage', () => {
         await userEvent.click(screen.getByRole('button', { name: 'Войти' }));
 
         expect(await screen.findByText('Email уже используется')).toBeInTheDocument();
+        expect(screen.getByLabelText('Email')).toHaveFocus();
+        expect(screen.getByLabelText('Email')).toHaveAccessibleDescription(
+            'Email уже используется',
+        );
     });
 
     it.each([
@@ -141,18 +145,32 @@ describe('LoginPage', () => {
         expect(await screen.findByText('Неверный email или пароль')).toBeInTheDocument();
     });
 
-    it('shows title when no detail', async () => {
-        mockProblem({ status: 500, title: 'Internal Server Error' }, 500);
+    it.each([
+        [400, 'Проверьте введённые данные'],
+        [401, 'Неверный email или пароль.'],
+        [403, 'Доступ запрещён. Аккаунт может быть заблокирован.'],
+        [409, 'Конфликт данных'],
+        [500, 'Ошибка на сервере'],
+    ] as const)(
+        'shows a readable error and support code for HTTP %i with no detail',
+        async (status, message) => {
+            mockProblem(
+                { status, title: 'Request failed', traceId: 'ref-123', errors: { other: ['bad'] } },
+                status,
+            );
 
-        renderRoute('/login');
+            renderRoute('/login');
 
-        await userEvent.type(screen.getByLabelText('Email'), 'test@example.com');
-        await userEvent.type(screen.getByLabelText('Пароль'), 'password123');
-        await userEvent.click(screen.getByRole('button', { name: 'Войти' }));
+            await userEvent.type(screen.getByLabelText('Email'), 'test@example.com');
+            await userEvent.type(screen.getByLabelText('Пароль'), 'password123');
+            await userEvent.click(screen.getByRole('button', { name: 'Войти' }));
 
-        // err.detail отсутствует, err.title = ReasonPhrase — показывается title
-        expect(await screen.findByText('Internal Server Error')).toBeInTheDocument();
-    });
+            const alert = await screen.findByRole('alert');
+            expect(alert).toHaveTextContent(message);
+            expect(alert).toHaveTextContent('Код для поддержки: ref-123');
+            expect(screen.getByRole('button', { name: 'Войти' })).toBeEnabled();
+        },
+    );
 
     it('shows network error when server is down', async () => {
         server.use(http.post(LOGIN_URL, () => HttpResponse.error()));
@@ -164,5 +182,6 @@ describe('LoginPage', () => {
         await userEvent.click(screen.getByRole('button', { name: 'Войти' }));
 
         expect(await screen.findByText(/Не удалось войти/)).toBeInTheDocument();
+        expect(screen.getByRole('alert')).toHaveTextContent(/Код для поддержки: [a-f0-9-]+/i);
     });
 });

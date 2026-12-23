@@ -18,7 +18,7 @@ import {
 } from '@/shared/api/generated/identity/endpoints/users/users';
 import { isApiProblem } from '@/shared/api/problem';
 import { credentialsSchema } from '@/shared/auth/credentialsSchema';
-import { ErrorState } from '@/shared/ui/ErrorState';
+import { ErrorState, SupportCode } from '@/shared/ui/ErrorState';
 
 type Field = 'email' | 'password';
 
@@ -176,6 +176,9 @@ function EditDialog({ field, currentEmail, close, onSaved }: EditDialogProps) {
                             />
                         )}
                         {error !== null && !fieldError && <ErrorState error={error} />}
+                        {fieldError && isApiProblem(error) && error.traceId && (
+                            <SupportCode id={error.traceId} />
+                        )}
                     </div>
                 </DialogContent>
                 <DialogActions sx={{ px: 3, pb: 3, pt: 0 }}>

@@ -131,6 +131,18 @@ describe('router', () => {
         renderWithProviders(<RouterProvider router={router} />);
 
         expect(screen.getByText('Что-то пошло не так')).toBeInTheDocument();
+        expect(screen.getByRole('alert')).toHaveTextContent('Что-то пошло не так');
+        expect(screen.queryByText('boom')).not.toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Перезагрузить страницу' })).toBeInTheDocument();
+    });
+
+    it('lets keyboard users bypass navigation', async () => {
+        const user = userEvent.setup();
+        renderRoute('/wallets', true);
+        await user.tab();
+        const skip = screen.getByRole('link', { name: 'К содержимому' });
+        expect(skip).toHaveFocus();
+        await user.keyboard('{Enter}');
+        expect(screen.getByRole('main')).toHaveFocus();
     });
 });

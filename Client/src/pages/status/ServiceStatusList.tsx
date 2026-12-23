@@ -3,6 +3,7 @@ import List from '@mui/material/List';
 import ListItem from '@mui/material/ListItem';
 import ListItemText from '@mui/material/ListItemText';
 import Paper from '@mui/material/Paper';
+import Typography from '@mui/material/Typography';
 
 import { serviceTitle, statusLabel } from '@/pages/status/statusLabels';
 import type { BffServiceStatus } from '@/shared/api/generated/model';
@@ -14,6 +15,9 @@ type ServiceStatusListProps = {
 /** Сервисы берутся из ответа как есть: новый сервис в спеке появится здесь без правок кода. */
 export function ServiceStatusList({ services }: ServiceStatusListProps) {
     const entries: [string, unknown][] = Object.entries(services ?? {});
+    if (!entries.length) {
+        return <Typography color="text.secondary">Нет данных об отдельных сервисах.</Typography>;
+    }
 
     return (
         <Paper variant="outlined">

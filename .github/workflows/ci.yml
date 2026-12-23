@@ -491,6 +491,40 @@ jobs:
           build-args: |
             NUGET_USERNAME=${{ github.actor }}
 
+  client-smoke:
+    name: Client E2E (Chromium through Gateway)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      COMPOSE_PROJECT_NAME: client-smoke
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: Client/.nvmrc
+          cache: npm
+          cache-dependency-path: Client/package-lock.json
+
+      - name: Install client and Chromium
+        working-directory: Client
+        run: |
+          npm ci
+          npx playwright install --with-deps --only-shell chromium
+
+      - name: Start Gateway and payment services
+        run: docker compose --env-file .env.example up -d --wait --wait-timeout 180 gateway payments
+
+      - name: Test login, wallet, transfer and history
+        working-directory: Client
+        run: npm run test:e2e
+
+      - name: Stop demo stack
+        if: always()
+        run: docker compose --env-file .env.example down --volumes
+
   client:
     name: Client (lint, test, build)
     runs-on: ubuntu-latest

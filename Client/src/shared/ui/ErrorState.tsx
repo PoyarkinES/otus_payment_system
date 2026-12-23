@@ -10,6 +10,14 @@ type ErrorStateProps = {
     onRetry?: () => void;
 };
 
+export function SupportCode({ id }: { id: string }) {
+    return (
+        <Typography variant="caption" component="div" className="mt-1 wrap-anywhere">
+            Код для поддержки: {id}
+        </Typography>
+    );
+}
+
 /** Ошибка запроса глазами пользователя: что случилось, что делать и код для поддержки. */
 export function ErrorState({ error, onRetry }: ErrorStateProps) {
     const { title, detail, correlationId } = describeError(error);
@@ -27,11 +35,7 @@ export function ErrorState({ error, onRetry }: ErrorStateProps) {
         >
             <AlertTitle>{title}</AlertTitle>
             {detail && <Typography variant="body2">{detail}</Typography>}
-            {correlationId && (
-                <Typography variant="caption" component="div" className="mt-2">
-                    Код для поддержки: {correlationId}
-                </Typography>
-            )}
+            {correlationId && <SupportCode id={correlationId} />}
         </Alert>
     );
 }

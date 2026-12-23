@@ -25,3 +25,5 @@ dist-ssr
 
 # Test coverage
 coverage
+test-results
+playwright-report

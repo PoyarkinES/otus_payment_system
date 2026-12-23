@@ -124,7 +124,12 @@ describe('RegisterPage', () => {
 
     it('shows duplicate email error on 409 response', async () => {
         mockRegisterProblem(
-            { status: 409, title: 'Conflict', detail: 'Пользователь уже существует' },
+            {
+                status: 409,
+                title: 'Conflict',
+                detail: 'Пользователь уже существует',
+                traceId: 'reg-123',
+            },
             409,
         );
 
@@ -137,6 +142,7 @@ describe('RegisterPage', () => {
         expect(
             await screen.findByText('Пользователь с таким email уже зарегистрирован.'),
         ).toBeInTheDocument();
+        expect(screen.getByRole('alert')).toHaveTextContent('Код для поддержки: reg-123');
     });
 
     it('shows field errors on 400 response', async () => {
@@ -156,6 +162,7 @@ describe('RegisterPage', () => {
         await userEvent.click(screen.getByRole('button', { name: 'Зарегистрироваться' }));
 
         expect(await screen.findByText('Пароль слишком слабый')).toBeInTheDocument();
+        expect(screen.getByLabelText('Пароль')).toHaveFocus();
     });
 
     it('shows network error when server is down', async () => {
