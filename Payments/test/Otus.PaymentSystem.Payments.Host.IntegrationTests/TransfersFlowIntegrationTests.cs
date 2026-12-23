@@ -58,8 +58,13 @@ public class TransfersFlowIntegrationTests
         Assert.Equal(
             new[] { "TransferCreated", "TransferCompleted" },
             snapshot.Outbox.Select(message => message.EventType).ToArray());
+        Assert.Equal(
+            new[] { "payment.transfer.created", "payment.transfer.completed" },
+            snapshot.Outbox.Select(message => message.RoutingKey).ToArray());
         Assert.All(snapshot.Outbox, message =>
         {
+            Assert.NotEqual(Guid.Empty, message.Id);
+            Assert.Contains(message.Id.ToString(), message.Payload);
             Assert.Null(message.PublishedAt);
             Assert.Equal(0, message.Attempts);
         });

@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Otus.PaymentSystem.Messaging.RabbitMq;
 
 namespace Otus.PaymentSystem.Wallets.Infrastructure.Messaging;
 
