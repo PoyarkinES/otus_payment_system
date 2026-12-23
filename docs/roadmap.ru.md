@@ -184,7 +184,9 @@ Gateway → PostgreSQL → Wallets → Transfers → Outbox/RabbitMQ → Audit/N
 - [x] При неизвестном результате confirm перевод уходит в `Confirming`, а не `Failed`.
 - [x] Повторный запрос с тем же ключом возвращает сохранённый результат.
 - [x] `TransferCompleted`/`TransferFailed` пишутся в outbox атомарно с Transfer.
-- [ ] E2E через Gateway: register → wallet → top-up → transfer → history.
+- [x] E2E через Gateway: register → wallet → top-up → transfer → history.
+
+**Статус:** M3 закрыт 23.12.2026: exit criteria выполнены (7/7), #54–#57 закрыты.
 
 **Известное ограничение MVP:** watchdog для зависших холдов и reconciliation для `Confirming` не реализуются; это ручная сверка (см. architecture.ru.md, раздел 9).
 
@@ -199,13 +201,13 @@ Gateway → PostgreSQL → Wallets → Transfers → Outbox/RabbitMQ → Audit/N
 | W15 | 8–14 февраля | Notifications: шаблоны, email-stub, retry/DLQ, email через Identity | [#60](https://github.com/PoyarkinES/otus_payment_system/issues/60) |
 | W16 | 15–21 февраля | Resilience, observability, event-flow тесты, ретро | [#61](https://github.com/PoyarkinES/otus_payment_system/issues/61) |
 
-**Порядок:** W13 начинается с Wallets-среза — RabbitMQ в Compose, топология, `SaveChangesInterceptor`, publisher ([ADR 0008](./adr/0008-outbox-and-event-contracts.md)); он не зависит от M3 и разблокирует #59/#60. Payments-часть W13 (outbox `Transfer*`) требует #56.
+**Порядок:** W13 начинается с Wallets-среза — RabbitMQ в Compose, топология, `SaveChangesInterceptor`, publisher ([ADR 0008](./adr/0008-outbox-and-event-contracts.md)); он не зависит от M3 и разблокирует #59/#60. Payments-часть W13 (публикация `Transfer*`) опирается на outbox, уже записываемый в M3 (#176); publisher остаётся в #58.
 
-**Статус:** Wallets-срез W13 закрыт 12.12.2026 (#169): outbox, publisher, RabbitMQ в Compose, smoke на стенде. Payments-часть W13 (публикация `Transfer*`) — открыта, после #56.
+**Статус:** Wallets-срез W13 закрыт 12.12.2026 (#169): outbox, publisher, RabbitMQ в Compose, smoke на стенде. Payments-часть W13 (публикация `Transfer*`) — открыта; outbox Payments пишется с M3 (#176), остался publisher (#58).
 
 **Exit criteria**
 
-- [ ] RabbitMQ в Docker Compose готово (#169); `TransferCreated`/`TransferCompleted`/`TransferFailed` публикуются из outbox — открыто, после #56.
+- [ ] RabbitMQ в Docker Compose готово (#169); `TransferCreated`/`TransferCompleted`/`TransferFailed` публикуются из outbox — открыто, publisher Payments (#58).
 - [x] `WalletCreated`/`BalanceDeposited`/`BalanceWithdrawn`/`BalanceTransferredIn`/`BalanceTransferredOut` публикуются из outbox Wallets (имена — как в коде, [ADR 0008](./adr/0008-outbox-and-event-contracts.md)); закрыто #169.
 - [ ] Audit пишет неизменяемый журнал (`eventId` UNIQUE) и отдаёт admin API.
 - [ ] Notifications отправляет transfer/wallet-уведомления через email-stub; email получателя берётся из Identity.

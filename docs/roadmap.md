@@ -146,6 +146,22 @@ With a dedicated frontend developer, UI cannot wait until after 1.0 — otherwis
 | W23 | 5–11 Apr | Refunds, payment links, docs | [#68](https://github.com/PoyarkinES/otus_payment_system/issues/68) |
 | W24 | 12–18 Apr | Observability, load, security, release | [#69](https://github.com/PoyarkinES/otus_payment_system/issues/69) |
 
+### 5.1. Status (2026-12-23)
+
+- M2 closed on 27.11.2026: Wallets, holds, ledger, history and BFF are in `main`.
+- M3 is complete: #54–#57 are closed, 7 of 7 exit criteria are met; the E2E `register → wallet → top-up → transfer → history` runs in CI (`gateway-e2e-tests`), see [demo-m3.ru.md](./demo-m3.ru.md) and [retro-m3.ru.md](./retro-m3.ru.md).
+- M4 W13: the Wallets slice is closed (#169, #171) — RabbitMQ in Compose, outbox interceptor/publisher, events `WalletCreated`/`BalanceDeposited`/`BalanceWithdrawn`/`BalanceTransferredIn`/`BalanceTransferredOut`. Payments outbox rows are written (M3, #176) but not published yet (#58).
+- Open: Payments outbox publisher (#58), Audit (#59), Notifications (#60), resilience/observability (#61).
+
+**M3 exit criteria**
+
+- [x] Strict order: Idempotency-Key → recipient validation → creation → hold.
+- [x] Redis `user:{id}` cache (TTL 60s/10s) and `GET /users/{id}` on cache miss.
+- [x] Fraud is called synchronously; `Approve` → confirm, `Block` → release.
+- [x] Unknown confirm result → `Confirming`, not `Failed`.
+- [x] A repeated request with the same key returns the stored result.
+- [x] `TransferCompleted`/`TransferFailed` are written to outbox atomically with Transfer.
+- [x] E2E via Gateway: register → wallet → top-up → transfer → history.
 ## 6. M7. KYC/Onboarding — post-1.0 (19 Apr – 23 May 2027)
 
 **Goal:** add identity verification as a separate supporting context without destabilising release 1.0.
