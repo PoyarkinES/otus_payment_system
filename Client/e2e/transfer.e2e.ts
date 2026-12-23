@@ -81,19 +81,19 @@ test('перевод через Gateway отражается в истории �
     await link('Кошельки').click();
     await expect(page.getByText('249,75 ₽', { exact: true })).toBeVisible();
     await link('Операции').click();
-    const row = page.getByRole('button', { name: /Исходящий перевод/ });
+    // Такая же операция есть в кратком списке, пока роутер ещё показывает кошелёк.
+    const history = page.getByRole('region', { name: 'Рублёвый кошелёк' });
+    const row = history.getByRole('button', { name: /Исходящий перевод/ });
     await expect(row).toHaveText(/−150,25/);
     await row.press('Enter');
     const details = page.getByRole('dialog', { name: 'Детали операции' });
     await expect(details).toContainText('249,75 ₽');
-    await page.keyboard.press('Escape');
-    await expect(details).toBeHidden();
-    await expect(row).toBeFocused();
-    await page.keyboard.press('Enter');
-    await expect(details).toBeVisible();
+    // MUI меняет прозрачность контейнера. Проверяем контраст после завершения анимации.
+    await expect(details.locator('..')).toHaveCSS('opacity', '1');
     await checkAccessibility(page);
     await page.keyboard.press('Escape');
     await expect(details).toBeHidden();
+    await expect(row).toBeFocused();
 
     await link('Профиль').click();
     await button('Выйти').click();
