@@ -1,6 +1,6 @@
 # ADR 0008. Outbox: запись через SaveChangesInterceptor, контракт событий и публикация
 
-- **Статус:** Implemented in M4W13 (#169) для Wallets; Payments outbox пишется с M3 (#176), publisher Payments — открыт в #58
+- **Статус:** Implemented in M4W13 для Wallets (#169) и Payments (#58); оба publisher используют общий пакет `Otus.PaymentSystem.Messaging.RabbitMq`
 - **Дата:** 2026-12-07
 - **Контекст:** M4W13 (#58); на момент принятия `main` = `6bf0dd4`
 - **Связанные документы:** [architecture.ru.md](../architecture.ru.md) · [bounded-contexts.md](../bounded-contexts.md) · [wallets-entity-interactions.ru.md](../wallets-entity-interactions.ru.md) · [db-schema.ru.md](../db-schema.ru.md) · [ADR 0006](./0006-wallet-operations-idempotency.md) · [ADR 0007](./0007-wallet-holds.md)
@@ -15,7 +15,7 @@
 `wallet.balance.transferred.in`, `wallet.balance.transferred.out`, `wallet.frozen`, `wallet.closed`).
 
 Payments в `main` с M3 (#176): `Transfer` есть, outbox-запись пишется в одной транзакции с ним;
-публикация событий Payments ещё не реализована (#58). Identity в MVP событий не публикует.
+publisher Payments реализован в #58 на общем RabbitMQ-транспорте. Identity в MVP событий не публикует.
 
 Нужно зафиксировать до кода:
 
@@ -94,12 +94,12 @@ Wallets-срез реализуем до M3, Payments — после #56.
 
 ### 3. Публикация — hosted service с `FOR UPDATE SKIP LOCKED`
 
-`OutboxPublisher` (Host Wallets, позже Payments) — `BackgroundService`:
+`OutboxPublisher` в Wallets и Payments — `BackgroundService`:
 
 1. В транзакции взять пачку неопубликованных строк (`PublishedAt IS NULL`) в порядке `OccurredAt`
    с `FOR UPDATE SKIP LOCKED`, затем сразу закоммитить выборку — блокировки не удерживаются
    во время ожидания подтверждений брокера.
-2. Опубликовать в topic exchange `otus.wallets` с обязательной маршрутизацией (`mandatory`), routing key = `EventType`,
+2. Опубликовать в topic exchange соответствующего bounded context (`otus.wallets` или `otus.payments`) с обязательной маршрутизацией (`mandatory`), routing key = `EventType`,
    `MessageId` = `Id`, `ContentType` = `application/json`; заголовки — `event-type` (имя типа
    для диагностики), `occurred-at`, `correlation-id`.
 3. Отметить `PublishedAt` после подтверждения брокера отдельным `UPDATE`.
@@ -117,8 +117,8 @@ Audit — `Events.EventId UNIQUE`, Notifications — `SentMessages (EventId, Cha
 
 - **Wallets-срез W13** (RabbitMQ в Compose, топология, interceptor, publisher, тесты) закрыт
   12.12.2026 (#169), от M3 не зависит.
-- **Payments-часть W13** (publisher `TransferCreated`/`Completed`/`Failed`): outbox-записи уже
-  пишутся (M3, #176), публикация остаётся открытой задачей #58.
+- **Payments-часть W13** (publisher `TransferCreated`/`Completed`/`Failed`): outbox-записи пишутся
+  в той же транзакции с transfer, а публикация реализована в #58 через общий Shared transport.
 - Audit (#59) и Notifications (#60) можно поднимать на событиях Wallets; их полный DoD
   с переводами закрывается после публикации Payments-событий (#58).
 - **Предусловие (выполнено):** выпуск `Shared` 1.1.0 (тег `shared-v1.1.0` + `bump-shared.ps1`) —
@@ -156,7 +156,7 @@ Audit — `Events.EventId UNIQUE`, Notifications — `SentMessages (EventId, Cha
    `Outbox` остаётся инфраструктурной деталью.
 4. **`SaveChangesInterceptor` + MassTransit EF-outbox.** Отклонено на MVP: собственный
    interceptor — 100 строк, полностью контролируемый SQL, без внешней зависимости и её
-   лицензионных изменений; выбор брокерного клиента (raw `RabbitMQ.Client` vs MassTransit)
-   остаётся решением #58, и на interceptor он не влияет.
+   лицензионных изменений; выбор брокерного клиента зафиксирован отдельно: выбран
+   `RabbitMQ.Client` (ADR 0009), и на interceptor он не влияет.
 5. **Хранить `EventType` = имя CLR-типа.** Отклонено: publisher'у нужен routing key, а
    восстановление ключа из имени — хрупкая эвристика (`BalanceTransferredIn` → `...transferred.in`).

@@ -104,7 +104,7 @@
 
 ## Демо-стек (Docker Compose, GHCR)
 
-`docker-compose.yml` запускает PostgreSQL 17, Redis, RabbitMQ 4.0, сервисы Identity, Wallets, Payments, Gateway и заглушку Fraud. Образы приложений (Identity, Wallets, Payments, Gateway, заглушка Fraud и веб-клиент) — **публичные GHCR-образы с тегом `latest`**; в Compose включён `pull_policy: always`, поэтому `docker compose pull && up -d` поднимает свежую версию. Одноразовые `wallets-db-bootstrap` и `payments-db-bootstrap` создают отдельные БД `otus_wallets` и `otus_payments` в уже работающем PostgreSQL и не требуют удалять существующий volume. Локальный код при этом не собирается; токены GitHub/NuGet для запуска не нужны. Наружу открыт только Gateway (8080), RabbitMQ Management UI — только на `127.0.0.1:15672` (на удалённом хосте — через SSH-туннель); Redis и AMQP 5672 доступны лишь внутри сети compose.
+`docker-compose.yml` запускает PostgreSQL 17, Redis, RabbitMQ 4.0, сервисы Identity, Wallets, Payments, Gateway и заглушку Fraud. Образы приложений (Identity, Wallets, Payments, Gateway, заглушка Fraud и веб-клиент) — **публичные GHCR-образы с тегом `latest`**; в Compose включён `pull_policy: always`, поэтому `docker compose pull && up -d` поднимает свежую версию. Одноразовые `wallets-db-bootstrap` и `payments-db-bootstrap` создают отдельные БД `otus_wallets` и `otus_payments` в уже работающем PostgreSQL и не требуют удалять существующий volume. Локальный код при этом не собирается; токены GitHub/NuGet для запуска не нужны. Наружу открыты Gateway (8080), AMQP RabbitMQ (`0.0.0.0:5672`) и Management UI (`0.0.0.0:15672`). Redis доступен только внутри сети compose.
 
 ```powershell
 # если .env ещё нет

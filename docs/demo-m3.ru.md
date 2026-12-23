@@ -126,7 +126,7 @@ docker exec otus-payments-postgres psql -U postgres -d otus_payments -P pager=of
 - `Completed`: `TransferCreated[Created]` → `TransferHeld[Held]` → `TransferCompleted[Completed]`.
 - `WalletHoldRejected`: `TransferCreated[Created]` → `TransferFailed[Failed, WalletHoldRejected]` (без `TransferHeld`).
 - `FraudBlocked`: `TransferCreated[Created]` → `TransferHeld[Held]` → `TransferFailed[Failed, FraudBlocked]`.
-- `Outbox`: `TransferCreated` + `TransferCompleted`/`TransferFailed` на каждый перевод; `PublishedAt` пустой — публикатора outbox в Payments ещё нет (ожидаемо до M4).
+- `Outbox`: `TransferCreated` + `TransferCompleted`/`TransferFailed` на каждый перевод; после подтверждённой публикации RabbitMQ `PublishedAt` заполнен, при недоступности брокера строка остаётся pending.
 
 ## Повторный прогон
 
