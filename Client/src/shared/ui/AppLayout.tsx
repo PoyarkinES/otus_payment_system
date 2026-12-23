@@ -3,7 +3,7 @@ import Box from '@mui/material/Box';
 import SvgIcon from '@mui/material/SvgIcon';
 import Typography from '@mui/material/Typography';
 import { Link, Outlet, useLocation } from 'react-router';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
 const sections = [
     {
@@ -24,6 +24,7 @@ const sections = [
 ];
 export function AppLayout() {
     const { pathname, hash } = useLocation();
+    const main = useRef<HTMLElement>(null);
 
     useEffect(() => {
         if (!hash) document.scrollingElement?.scrollTo({ top: 0 });
@@ -31,6 +32,16 @@ export function AppLayout() {
 
     return (
         <Box className="min-h-screen md:flex">
+            <a
+                href="#main-content"
+                className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-primary focus:p-3 focus:text-primary-contrast"
+                onClick={(event) => {
+                    event.preventDefault();
+                    main.current?.focus();
+                }}
+            >
+                К содержимому
+            </a>
             <Box
                 component="aside"
                 className="flex items-center justify-center bg-linear-to-b from-primary-light to-background-default px-4 pt-[env(safe-area-inset-top,0px)] md:sticky md:top-0 md:h-screen md:w-60 md:shrink-0 md:flex-col md:items-stretch md:justify-start md:gap-10 md:border-r md:border-divider md:bg-background-paper md:bg-none md:p-6"
@@ -110,6 +121,9 @@ export function AppLayout() {
             </Box>
             <Box
                 component="main"
+                id="main-content"
+                tabIndex={-1}
+                ref={main}
                 className="mx-auto w-full min-w-0 max-w-7xl flex-1 px-4 pt-4 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] sm:px-8 md:py-10"
             >
                 <Outlet />

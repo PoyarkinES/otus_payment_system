@@ -5,13 +5,17 @@ import Link from '@mui/material/Link';
 import Paper from '@mui/material/Paper';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link as RouterLink } from 'react-router';
+
+import { describeError } from '@/shared/api/describeError';
+import { isApiProblem } from '@/shared/api/problem';
+import { SupportCode } from './ErrorState';
 
 type AuthFormProps = {
     mode: 'login' | 'register';
     errors: { email?: string; password?: string };
-    generalError: string | null;
+    requestError: unknown;
     notice?: string;
     loading: boolean;
     onSubmit: (fields: { email: string; password: string }) => Promise<void>;
@@ -36,8 +40,36 @@ const formCopy = {
     },
 };
 
-export function AuthForm({ mode, errors, generalError, notice, loading, onSubmit }: AuthFormProps) {
+function authMessage(mode: AuthFormProps['mode'], error: unknown) {
+    if (!isApiProblem(error)) {
+        return mode === 'login'
+            ? 'Не удалось войти. Проверьте соединение.'
+            : 'Не удалось зарегистрироваться. Проверьте соединение.';
+    }
+    if (mode === 'register' && error.status === 409)
+        return 'Пользователь с таким email уже зарегистрирован.';
+    if (error.detail && error.status < 500) return error.detail;
+    if (mode === 'login' && error.status === 401) return 'Неверный email или пароль.';
+    if (mode === 'login' && error.status === 403)
+        return 'Доступ запрещён. Аккаунт может быть заблокирован.';
+    return describeError(error).title;
+}
+
+export function AuthForm({ mode, errors, requestError, notice, loading, onSubmit }: AuthFormProps) {
     const copy = formCopy[mode];
+    const form = useRef<HTMLFormElement>(null);
+    const fields =
+        isApiProblem(requestError) && requestError.status === 400 ? requestError.errors : undefined;
+    const emailError = errors.email || fields?.email?.[0];
+    const passwordError = errors.password || fields?.password?.[0];
+    const generalError =
+        requestError && !emailError && !passwordError ? authMessage(mode, requestError) : null;
+    const { correlationId } = describeError(requestError);
+    useEffect(() => {
+        if (!loading && (emailError || passwordError)) {
+            form.current?.querySelector<HTMLInputElement>('input[aria-invalid="true"]')?.focus();
+        }
+    }, [loading, emailError, passwordError, errors]);
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const passwordHint =
@@ -97,6 +129,9 @@ export function AuthForm({ mode, errors, generalError, notice, loading, onSubmit
                     </Typography>
                     <Box
                         component="form"
+                        ref={form}
+                        noValidate
+                        aria-busy={loading}
                         onSubmit={handleSubmit}
                         className="mt-7 grid gap-5"
                         sx={{
@@ -123,8 +158,8 @@ export function AuthForm({ mode, errors, generalError, notice, loading, onSubmit
                                 placeholder="name@example.com"
                                 value={email}
                                 onChange={(event) => setEmail(event.target.value)}
-                                error={!!errors.email}
-                                helperText={errors.email}
+                                error={!!emailError}
+                                helperText={emailError}
                                 disabled={loading}
                                 autoComplete="email"
                                 fullWidth
@@ -144,8 +179,8 @@ export function AuthForm({ mode, errors, generalError, notice, loading, onSubmit
                                 type="password"
                                 value={password}
                                 onChange={(event) => setPassword(event.target.value)}
-                                error={!!errors.password}
-                                helperText={errors.password || passwordHint}
+                                error={!!passwordError}
+                                helperText={passwordError || passwordHint}
                                 disabled={loading}
                                 autoComplete={
                                     mode === 'login' ? 'current-password' : 'new-password'
@@ -153,7 +188,12 @@ export function AuthForm({ mode, errors, generalError, notice, loading, onSubmit
                                 fullWidth
                             />
                         </div>
-                        {generalError && <Alert severity="error">{generalError}</Alert>}
+                        {(generalError || correlationId) && (
+                            <Alert severity="error" className="wrap-anywhere">
+                                {generalError && <span>{generalError}</span>}
+                                {correlationId && <SupportCode id={correlationId} />}
+                            </Alert>
+                        )}
                         <Button
                             type="submit"
                             variant="contained"

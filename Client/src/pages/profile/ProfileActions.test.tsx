@@ -127,6 +127,7 @@ describe('Profile actions', () => {
             fireEvent.change(editor.getByLabelText(label), { target: { value: 'TestPass1' } });
         await userEvent.click(editor.getByRole('button', { name: 'Сохранить' }));
         expect(await editor.findByText('Пароль отклонён.')).toBeVisible();
+        expect(editor.getByText(/Код для поддержки:/)).toBeVisible();
         expect(getSnapshot().refreshToken).toBe('fake-rt');
     });
 });

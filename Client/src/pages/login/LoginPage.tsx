@@ -5,7 +5,6 @@ import { z } from 'zod';
 import { login } from '@/shared/api/generated/identity/endpoints/auth/auth';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { AuthForm } from '@/shared/ui/AuthForm';
-import { ApiProblem } from '@/shared/api/problem';
 import type { AuthTokens } from '@/shared/api/generated/identity/model';
 
 const loginSchema = z.object({
@@ -15,36 +14,20 @@ const loginSchema = z.object({
 
 type LoginFields = z.infer<typeof loginSchema>;
 
-/** Фоллбэк для ошибок API без detail — переводит HTTP-статус на русский. */
-function describeError(status: number, title?: string): string {
-    if (title) return title;
-    const messages: Record<number, string> = {
-        400: 'Некорректный запрос.',
-        401: 'Неверный email или пароль.',
-        403: 'Доступ запрещён. Аккаунт может быть заблокирован.',
-        408: 'Превышено время ожидания.',
-        429: 'Слишком много запросов. Попробуйте позже.',
-        500: 'Внутренняя ошибка сервера.',
-        502: 'Ошибка шлюза.',
-        503: 'Сервис временно недоступен.',
-    };
-    return messages[status] ?? `Ошибка ${status}.`;
-}
-
 /** Страница входа — email + пароль, валидация, переход на запрошенную страницу после успеха. */
 export function LoginPage() {
     const { setTokens } = useAuth();
     const navigate = useNavigate();
     const location = useLocation();
     const [errors, setErrors] = useState<Partial<Record<keyof LoginFields, string>>>({});
-    const [generalError, setGeneralError] = useState<string | null>(null);
+    const [requestError, setRequestError] = useState<unknown>(null);
     const [loading, setLoading] = useState(false);
 
     // Восстанавливаем страницу, на которую пользователь хотел попасть до редиректа на login.
     const from = (location.state as { from?: Path } | null)?.from ?? '/wallets';
 
     const handleSubmit = async (fields: LoginFields) => {
-        setGeneralError(null);
+        setRequestError(null);
         setErrors({});
 
         const result = loginSchema.safeParse(fields);
@@ -68,22 +51,7 @@ export function LoginPage() {
             setTokens(tokens);
             navigate(from, { replace: true });
         } catch (err) {
-            if (err instanceof ApiProblem && err.status === 400 && err.errors) {
-                const fieldErrors: Partial<Record<keyof LoginFields, string>> = {};
-                for (const [key, messages] of Object.entries(err.errors)) {
-                    // Бэкенд возвращает camelCase ключи
-                    const field = key as keyof LoginFields;
-                    if (field in loginSchema.shape) {
-                        fieldErrors[field] = messages[0] ?? '';
-                    }
-                }
-                setErrors(fieldErrors);
-            } else if (err instanceof ApiProblem) {
-                // detail содержит русский текст (DomainExceptionMiddleware), title — ReasonPhrase на английском.
-                setGeneralError(err.detail ?? describeError(err.status, err.title));
-            } else {
-                setGeneralError('Не удалось войти. Проверьте соединение.');
-            }
+            setRequestError(err);
         } finally {
             setLoading(false);
         }
@@ -98,7 +66,7 @@ export function LoginPage() {
                     : undefined
             }
             errors={errors}
-            generalError={generalError}
+            requestError={requestError}
             loading={loading}
             onSubmit={handleSubmit}
         />

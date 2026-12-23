@@ -106,6 +106,7 @@ describe('OperationsPage', () => {
         expect(dialog.queryByText('Связанный ID')).not.toBeInTheDocument();
         await user.keyboard('{Escape}');
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+        expect(row).toHaveFocus();
         expect(requests).toEqual([1]);
     });
 

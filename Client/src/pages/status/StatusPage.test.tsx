@@ -34,7 +34,15 @@ describe('StatusPage', () => {
 
         renderWithProviders(<StatusPage />);
 
-        expect(screen.getByRole('status')).toBeInTheDocument();
+        expect(screen.getByRole('status')).toHaveTextContent('Проверяем сервисы…');
+        expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+    });
+
+    it('explains when the gateway supplied no per-service data', async () => {
+        health({ status: 'ok', services: {} });
+        renderWithProviders(<StatusPage />);
+        expect(await screen.findByText('Нет данных об отдельных сервисах.')).toBeVisible();
+        expect(screen.queryByRole('list')).not.toBeInTheDocument();
     });
 
     it('shows all services ok', async () => {
