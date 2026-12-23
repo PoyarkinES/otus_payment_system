@@ -61,7 +61,7 @@
 | Fraud-блок → `Failed/FraudBlocked` и освобождение холда | `TransfersFlowIntegrationTests`, `TransferOrchestratorTests` | `Payments integration tests` |
 | Сбой confirm (после ретраев) → `Confirming` и повторная обработка | `TransfersFlowIntegrationTests`, `TransferOrchestratorTests` | `Payments integration tests` |
 | Идемпотентность перевода: повтор ключа возвращает тот же перевод, смена суммы → 409 | `TransfersFlowIntegrationTests`, `CreateTransferCommandHandlerTests`, `TransfersGatewayE2ETests` | `Payments integration tests`, `Gateway E2E` |
-| Аудит и исходящие события перевода в БД (одна транзакция, outbox ещё не публикуется) | `PaymentsPersistencePostgresTests`, `TransfersFlowIntegrationTests`, `TransfersGatewayE2ETests` | `Payments integration tests`, `Gateway E2E` |
+| Аудит и исходящие события перевода в БД (одна транзакция, outbox публикуется retry-публикатором) | `PaymentsPersistencePostgresTests`, `EfOutboxBatchStorePostgresTests`, `OutboxPublisherTests`, `TransfersFlowIntegrationTests`, `TransfersGatewayE2ETests` | `Payments integration tests`, `Gateway E2E`, `RabbitMQ smoke` |
 | События Wallets: запись `Outbox` в той же транзакции, `PublishedAt`, отказ публикации | `OutboxSaveChangesInterceptorTests`, `OutboxBatchStorePostgresTests`, `OutboxPublisherPostgresTests`, `OutboxPublisherTests` (без БД) | `Test (Wallets)`, `Wallets Postgres tests` |
 | Fraud-сервис (реальные лимиты, velocity, blacklist) | не реализован (M5); Payments проверяет интеграцию через фейковый Fraud и `FraudStub` | — |
 | Rate limiting | ручная проверка 429 | — |
@@ -196,7 +196,7 @@ npm run build
 1. **`Wallets.Application.Tests` отсутствует.** Логика `PlaceHold`/`ConfirmHold`/`ReleaseHold` (ретраи, автосоздание кошелька получателя) проверяется только HTTP-тестами. При усложнении сценариев — завести проект.
 2. **Нет UI E2E.** Компонентные тесты Client есть, сквозного сценария в браузере (Playwright) нет.
 3. **Fraud/Notifications/Audit — каркас.** Payments уже покрыт unit-, Postgres- и Host-интеграционными тестами; `FraudStub` проверяется только вручную/через фейки в тестах Payments, реальные Fraud/Notifications/Audit появятся в M4–M5.
-4. **Публикатор outbox Payments не реализован.** Записи `Outbox` создаются в одной транзакции с переводом, но остаются с `PublishedAt IS NULL`; тесты это явно проверяют. Публикация в RabbitMQ и контракт событий — задача M4.
+4. **Реальный RabbitMQ smoke для Payments выполняется вручную по стенду.** Unit/PostgreSQL-тесты проверяют outbox cycle и retry без брокера; реальная доставка `TransferCreated` через exchange `otus.payments` проверяется по `demo-m4.ru.md`.
 5. **Rate limiting не покрыт тестами** — лимитер живёт в конфигурации Gateway, проверяется руками.
 6. **Identity HTTP-тесты используют фейковый репозиторий**, а не реальную БД; EF-путь проверяется отдельно в `Identity.Infrastructure.Tests`.
 7. **Нет nightly-прогона** — конкурентные тесты выполняются один раз на PR.

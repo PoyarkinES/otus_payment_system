@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Otus.PaymentSystem.Messaging.RabbitMq;
 using Otus.PaymentSystem.Wallets.Domain.Aggregates;
 using Otus.PaymentSystem.Wallets.Domain.Events;
 using Otus.PaymentSystem.Wallets.Domain.ValueObjects;
