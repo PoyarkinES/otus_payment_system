@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -89,6 +89,26 @@ function openPage(viewportHeight = 160) {
 }
 
 describe('OperationsPage', () => {
+    it('opens a ledger entry by keyboard and keeps hidden amounts private', async () => {
+        serveWallets();
+        const requests = serveHistory(1);
+        openPage();
+        const user = userEvent.setup();
+        await user.click(await screen.findByRole('button', { name: 'Скрыть суммы' }));
+        const row = await screen.findByRole('button', { name: /Пополнение/ });
+        row.focus();
+        await user.keyboard('{Enter}');
+        const dialog = within(await screen.findByRole('dialog', { name: 'Детали операции' }));
+        expect(dialog.getByText('op-0')).toBeVisible();
+        expect(dialog.getByText('Баланс до')).toBeVisible();
+        expect(dialog.getAllByText('••••')).toHaveLength(3);
+        expect(dialog.queryByText(/₽/)).not.toBeInTheDocument();
+        expect(dialog.queryByText('Связанный ID')).not.toBeInTheDocument();
+        await user.keyboard('{Escape}');
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+        expect(requests).toEqual([1]);
+    });
+
     it('shows the newest records in server order and only renders the viewport and its buffer', async () => {
         serveWallets([{ id: 'other', currency: 'USD' }, rub]);
         const requests = serveHistory(68);

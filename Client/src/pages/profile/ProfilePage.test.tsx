@@ -30,6 +30,20 @@ function mockAccount(role: string | null, status: string) {
 afterEach(clearTokens);
 
 describe('ProfilePage', () => {
+    it('copies the account UUID and explains when clipboard access is denied', async () => {
+        mockAccount('User', 'Active');
+        const user = userEvent.setup();
+        renderRoute('/profile', true);
+        const copy = await screen.findByRole('button', { name: 'Скопировать UUID пользователя' });
+        await user.click(copy);
+        expect(await navigator.clipboard.readText()).toBe(ownId);
+        expect(await screen.findByText('UUID скопирован')).toBeVisible();
+        const write = vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValueOnce(new Error());
+        await user.click(copy);
+        expect(await screen.findByText(/Скопируйте UUID вручную/)).toBeVisible();
+        write.mockRestore();
+    });
+
     it('revokes the refreshed session from the profile and opens the default page for the next account', async () => {
         const user = userEvent.setup();
         const tokens = {
@@ -69,7 +83,7 @@ describe('ProfilePage', () => {
         ['Admin', 'Blocked', 'Администратор', 'Заблокирован'],
         [null, 'Unknown', 'Неизвестна', 'Неизвестен'],
     ] as const)(
-        'shows the BFF identity and the %s account status %s',
+        'shows the current Identity email, BFF role %s and account status %s',
         async (role, status, roleLabel, statusLabel) => {
             mockAccount(role, status);
 
@@ -79,7 +93,10 @@ describe('ProfilePage', () => {
             expect(
                 within(screen.getByRole('main')).getByRole('button', { name: 'Выйти' }),
             ).toBeEnabled();
-            expect(await screen.findByText('me@example.com')).toBeInTheDocument();
+            expect(await screen.findByText('from-identity@example.com')).toBeInTheDocument();
+            expect(screen.getByText('UUID пользователя').nextElementSibling).toHaveTextContent(
+                ownId,
+            );
             expect(screen.getByText(roleLabel)).toBeInTheDocument();
             expect(screen.getByText(statusLabel)).toBeInTheDocument();
             expect(screen.queryByText('Статус системы')).not.toBeInTheDocument();

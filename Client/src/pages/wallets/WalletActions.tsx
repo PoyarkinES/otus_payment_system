@@ -3,10 +3,12 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
+import { Link } from 'react-router';
 import { z } from 'zod';
 
 import { getBffWalletsQueryKey } from '@/shared/api/generated/endpoints/bff/bff';
 import type { BffWalletResult } from '@/shared/api/generated/model';
+import { newGuid } from '@/shared/api/newGuid';
 import { apiFetch } from '@/shared/api/http';
 import { ErrorState } from '@/shared/ui/ErrorState';
 import { formatAmount } from './formatAmount';
@@ -19,16 +21,6 @@ type PlaceHoldRequest = { value: number; recipient: string; transferId: string }
 
 const guidSchema = z.guid();
 const amountPattern = /^\d+(?:\.\d{1,4})?$/;
-
-function newGuid() {
-    if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
-
-    const bytes = crypto.getRandomValues(new Uint8Array(16));
-    bytes[6] = (bytes[6] & 0x0f) | 0x40;
-    bytes[8] = (bytes[8] & 0x3f) | 0x80;
-    const hex = [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('');
-    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-}
 
 export function WalletActions({ wallet }: { wallet: BffWalletResult }) {
     const client = useQueryClient();
@@ -167,7 +159,7 @@ export function WalletActions({ wallet }: { wallet: BffWalletResult }) {
                     Операции доступны только для активного кошелька.
                 </Typography>
             )}
-            <div className="grid gap-3 sm:grid-cols-[minmax(12rem,1fr)_auto] sm:items-end">
+            <div className="grid gap-3 lg:grid-cols-[minmax(12rem,1fr)_auto] lg:items-start">
                 <TextField
                     label="Сумма операции"
                     type="number"
@@ -183,11 +175,25 @@ export function WalletActions({ wallet }: { wallet: BffWalletResult }) {
                     disabled={!active || pending}
                     fullWidth
                 />
-                <div className="flex flex-wrap gap-2">
+                <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap lg:pt-1">
+                    {active && wallet.currency === 'RUB' && (
+                        <Button
+                            component={Link}
+                            to="/transfers"
+                            state={validAmount ? { amount } : null}
+                            className="col-span-2"
+                            variant="contained"
+                            disableElevation
+                            disabled={pending}
+                            sx={{ minHeight: 44, flexGrow: 1 }}
+                        >
+                            Перевести
+                        </Button>
+                    )}
                     <Button
                         type="button"
-                        variant="contained"
-                        disableElevation
+                        variant="outlined"
+                        sx={{ minHeight: 44, flexGrow: 1 }}
                         disabled={!active || !validAmount || pending}
                         onClick={() => runMoneyAction('deposit')}
                     >
@@ -198,6 +204,7 @@ export function WalletActions({ wallet }: { wallet: BffWalletResult }) {
                     <Button
                         type="button"
                         variant="outlined"
+                        sx={{ minHeight: 44, flexGrow: 1 }}
                         disabled={!active || !validAmount || pending}
                         onClick={() => runMoneyAction('withdraw')}
                     >
@@ -208,86 +215,90 @@ export function WalletActions({ wallet }: { wallet: BffWalletResult }) {
                 </div>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-[minmax(12rem,1fr)_auto] sm:items-end">
-                <TextField
-                    label="UUID получателя"
-                    value={recipientUserId}
-                    onChange={(event) => {
-                        setRecipientUserId(event.target.value);
-                        setRecipientInvalid(false);
-                    }}
-                    error={recipientInvalid}
-                    helperText={
-                        recipientInvalid
-                            ? 'Введите UUID получателя в формате UUID.'
-                            : 'Нужен для демонстрационного перевода через hold.'
-                    }
-                    disabled={!active || pending}
-                    fullWidth
-                />
-                <Button
-                    type="button"
-                    variant="outlined"
-                    disabled={!active || !validAmount || pending}
-                    onClick={placeHold}
-                >
-                    {placeHoldMutation.isPending ? 'Создаём резерв…' : 'Зарезервировать'}
-                </Button>
-            </div>
-
-            <Typography variant="caption" color="text.secondary">
-                Wallets API не возвращает список ранее созданных резервов: здесь отображаются только
-                hold, созданные на этой странице.
-            </Typography>
-
-            {holds.length > 0 && (
-                <div className="grid gap-2" aria-label="Резервы текущего сеанса">
-                    <Typography component="h3" variant="subtitle2">
-                        Резервы текущего сеанса
-                    </Typography>
-                    {holds.map((hold) => (
-                        <div
-                            key={hold.id}
-                            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-divider p-3"
-                        >
-                            <Typography variant="body2" className="min-w-0 break-all">
-                                {formatAmount(hold.amount, hold.currency)} · получатель{' '}
-                                {hold.recipientUserId}
-                            </Typography>
-                            <div className="flex gap-2">
-                                <Button
-                                    type="button"
-                                    size="small"
-                                    disabled={pending}
-                                    onClick={() =>
-                                        updateHoldMutation.mutate({
-                                            holdId: hold.id,
-                                            action: 'confirm',
-                                        })
-                                    }
-                                >
-                                    Подтвердить перевод
-                                </Button>
-                                <Button
-                                    type="button"
-                                    size="small"
-                                    color="inherit"
-                                    disabled={pending}
-                                    onClick={() =>
-                                        updateHoldMutation.mutate({
-                                            holdId: hold.id,
-                                            action: 'release',
-                                        })
-                                    }
-                                >
-                                    Освободить резерв
-                                </Button>
-                            </div>
-                        </div>
-                    ))}
+            <details>
+                <summary className="cursor-pointer text-text-secondary">
+                    Ручной резерв (демо)
+                </summary>
+                <div className="mt-4 grid gap-3 sm:grid-cols-[minmax(12rem,1fr)_auto] sm:items-start">
+                    <TextField
+                        label="UUID получателя"
+                        value={recipientUserId}
+                        onChange={(event) => {
+                            setRecipientUserId(event.target.value);
+                            setRecipientInvalid(false);
+                        }}
+                        error={recipientInvalid}
+                        helperText={
+                            recipientInvalid
+                                ? 'Введите UUID получателя в формате UUID.'
+                                : 'Для резерва используйте сумму из поля выше.'
+                        }
+                        disabled={!active || pending}
+                        fullWidth
+                    />
+                    <Button
+                        type="button"
+                        variant="outlined"
+                        disabled={!active || !validAmount || pending}
+                        onClick={placeHold}
+                    >
+                        {placeHoldMutation.isPending ? 'Создаём резерв…' : 'Зарезервировать'}
+                    </Button>
                 </div>
-            )}
 
+                <Typography variant="caption" color="text.secondary">
+                    Здесь видны только резервы, созданные вручную на этой странице. Подтвердите или
+                    освободите их до ухода со страницы.
+                </Typography>
+
+                {holds.length > 0 && (
+                    <div className="grid gap-2" aria-label="Резервы текущего сеанса">
+                        <Typography component="h3" variant="subtitle2">
+                            Резервы текущего сеанса
+                        </Typography>
+                        {holds.map((hold) => (
+                            <div
+                                key={hold.id}
+                                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-divider p-3"
+                            >
+                                <Typography variant="body2" className="min-w-0 break-all">
+                                    {formatAmount(hold.amount, hold.currency)} · получатель{' '}
+                                    {hold.recipientUserId}
+                                </Typography>
+                                <div className="flex gap-2">
+                                    <Button
+                                        type="button"
+                                        size="small"
+                                        disabled={pending}
+                                        onClick={() =>
+                                            updateHoldMutation.mutate({
+                                                holdId: hold.id,
+                                                action: 'confirm',
+                                            })
+                                        }
+                                    >
+                                        Подтвердить перевод
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        size="small"
+                                        color="inherit"
+                                        disabled={pending}
+                                        onClick={() =>
+                                            updateHoldMutation.mutate({
+                                                holdId: hold.id,
+                                                action: 'release',
+                                            })
+                                        }
+                                    >
+                                        Освободить резерв
+                                    </Button>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                )}
+            </details>
             {notice && <Typography role="status">{notice}</Typography>}
             {error !== null && <ErrorState error={error} />}
         </section>

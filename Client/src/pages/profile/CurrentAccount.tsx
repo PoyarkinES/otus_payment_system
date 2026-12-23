@@ -9,6 +9,7 @@ import { LoadingState } from '@/shared/ui/LoadingState';
 
 type CurrentAccountData = {
     claims: BffMeResult;
+    email: string;
     status: GetProfileResultStatus;
     isActiveAdmin: boolean;
 };
@@ -46,6 +47,8 @@ export function CurrentAccount({
     const status = profile.data.data.status;
     return children({
         claims,
+        // В access-токене до следующего обновления может остаться старый адрес.
+        email: profile.data.data.email ?? claims.email,
         status,
         isActiveAdmin: claims.role === 'Admin' && status === 'Active',
     });

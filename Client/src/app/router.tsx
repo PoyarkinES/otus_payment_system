@@ -9,6 +9,7 @@ import { OperationsPage } from '@/pages/operations/OperationsPage';
 import { AdminUserPage } from '@/pages/profile/AdminUserPage';
 import { ProfilePage } from '@/pages/profile/ProfilePage';
 import { RegisterPage } from '@/pages/register/RegisterPage';
+import { TransfersPage } from '@/pages/transfers/TransfersPage';
 import { StatusPage } from '@/pages/status/StatusPage';
 import { AmountVisibilityProvider } from '@/pages/wallets/AmountVisibility';
 import { WalletsPage } from '@/pages/wallets/WalletsPage';
@@ -39,6 +40,7 @@ export const routes: RouteObject[] = [
         children: [
             { index: true, element: <Navigate to="/wallets" replace /> },
             { path: 'wallets', element: <WalletsPage /> },
+            { path: 'transfers/:id?', element: <TransfersPage /> },
             { path: 'operations', element: <OperationsPage /> },
             { path: 'profile', element: <ProfilePage /> },
             {

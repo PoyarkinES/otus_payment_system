@@ -6,6 +6,7 @@ export class ApiProblem extends Error {
     readonly status: number;
     readonly title: string;
     readonly detail?: string;
+    readonly code?: string;
     readonly type?: string;
     /** Correlation ID запроса — по нему ищут запрос в логах всех сервисов. */
     readonly traceId?: string;
@@ -16,6 +17,7 @@ export class ApiProblem extends Error {
         status: number;
         title: string;
         detail?: string;
+        code?: string;
         type?: string;
         traceId?: string;
         errors?: Record<string, string[]>;
@@ -25,6 +27,7 @@ export class ApiProblem extends Error {
         this.status = init.status;
         this.title = init.title;
         this.detail = init.detail;
+        this.code = init.code;
         this.type = init.type;
         this.traceId = init.traceId;
         this.errors = init.errors ?? {};
