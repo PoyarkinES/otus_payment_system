@@ -38,7 +38,7 @@ The repository is organized as a set of independent microservice solutions. Each
 .
 ├── Directory.Build.props        # shared MSBuild settings (TFM, nullable, analyzers)
 ├── global.json                  # pinned .NET SDK version
-├── openapi/                     # Identity and Gateway OpenAPI contracts (generated, do not edit)
+├── openapi/                     # Identity, Gateway and Payments OpenAPI contracts (generated, do not edit)
 ├── Client/                      # web client: React SPA, talks only to the Gateway (see Client/README.md)
 ├── Shared/
 │   ├── Otus.PaymentSystem.Shared.sln

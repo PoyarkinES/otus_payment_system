@@ -1,8 +1,8 @@
 # ADR 0008. Outbox: запись через SaveChangesInterceptor, контракт событий и публикация
 
-- **Статус:** Implemented in M4W13 (#169); Payments-часть — после #56
+- **Статус:** Implemented in M4W13 (#169) для Wallets; Payments outbox пишется с M3 (#176), publisher Payments — открыт в #58
 - **Дата:** 2026-12-07
-- **Контекст:** подготовка M4W13; `main` = `6bf0dd4`
+- **Контекст:** M4W13 (#58); на момент принятия `main` = `6bf0dd4`
 - **Связанные документы:** [architecture.ru.md](../architecture.ru.md) · [bounded-contexts.md](../bounded-contexts.md) · [wallets-entity-interactions.ru.md](../wallets-entity-interactions.ru.md) · [db-schema.ru.md](../db-schema.ru.md) · [ADR 0006](./0006-wallet-operations-idempotency.md) · [ADR 0007](./0007-wallet-holds.md)
 
 ## Контекст
@@ -14,9 +14,8 @@
 (`wallet.created`, `wallet.balance.deposited`, `wallet.balance.withdrawn`,
 `wallet.balance.transferred.in`, `wallet.balance.transferred.out`, `wallet.frozen`, `wallet.closed`).
 
-Payments на `main` — только записи доменных событий; агрегата `Transfer` нет (он в не смерженной
-`feature/payments`), поэтому источник событий Payments появится не раньше M3W11 (#56).
-Identity в MVP событий не публикует.
+Payments в `main` с M3 (#176): `Transfer` есть, outbox-запись пишется в одной транзакции с ним;
+публикация событий Payments ещё не реализована (#58). Identity в MVP событий не публикует.
 
 Нужно зафиксировать до кода:
 
@@ -112,18 +111,18 @@ Wallets-срез реализуем до M3, Payments — после #56.
 даёт дубль — это осознанный at-least-once. Потребители дедуплицируют по стабильному `eventId`:
 Audit — `Events.EventId UNIQUE`, Notifications — `SentMessages (EventId, Channel) UNIQUE`.
 
-Миграция `AddOutboxMetadata` добавляет к `Outbox` обязательные колонки `EventName` и `CorrelationId`, а также частичный индекс `IX_Outbox_OccurredAt_Pending` по `OccurredAt` с условием `WHERE "PublishedAt" IS NULL`. Миграция сгенерирована, но ещё не применена к базе; до её применения фактическая схема может не содержать этих колонок и индекса.
+Миграция `AddOutboxMetadata` добавляет к `Outbox` обязательные колонки `EventName` и `CorrelationId`, а также частичный индекс `IX_Outbox_OccurredAt_Pending` по `OccurredAt` с условием `WHERE "PublishedAt" IS NULL`.
 
 ### 4. Границы этапа
 
-- **Wallets-срез W13** (RabbitMQ в Compose, топология, interceptor, publisher, тесты) не зависит
-  от M3 и делается сейчас.
-- **Payments-часть W13** (outbox `TransferCreated`/`Completed`/`Failed`, publisher)
-  требует агрегата `Transfer` из M3W11 (#56) — до него у неё нет источника событий.
-- Audit (#59) и Notifications (#60) можно поднимать на событиях Wallets, но их полный DoD
-  с переводами закрывается после M3.
-- **Предусловие:** выпуск `Shared` 1.1.0 (тег `shared-v1.1.0` + `bump-shared.ps1`) — без него
-  `Wallet : IHasDomainEvents` не компилируется.
+- **Wallets-срез W13** (RabbitMQ в Compose, топология, interceptor, publisher, тесты) закрыт
+  12.12.2026 (#169), от M3 не зависит.
+- **Payments-часть W13** (publisher `TransferCreated`/`Completed`/`Failed`): outbox-записи уже
+  пишутся (M3, #176), публикация остаётся открытой задачей #58.
+- Audit (#59) и Notifications (#60) можно поднимать на событиях Wallets; их полный DoD
+  с переводами закрывается после публикации Payments-событий (#58).
+- **Предусловие (выполнено):** выпуск `Shared` 1.1.0 (тег `shared-v1.1.0` + `bump-shared.ps1`) —
+  без него `Wallet : IHasDomainEvents` не компилируется.
 
 ## Следствия
 
