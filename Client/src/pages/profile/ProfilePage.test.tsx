@@ -69,7 +69,7 @@ describe('ProfilePage', () => {
         ['Admin', 'Blocked', 'Администратор', 'Заблокирован'],
         [null, 'Unknown', 'Неизвестна', 'Неизвестен'],
     ] as const)(
-        'shows the BFF identity and the %s account status %s',
+        'shows the current Identity email, BFF role %s and account status %s',
         async (role, status, roleLabel, statusLabel) => {
             mockAccount(role, status);
 
@@ -79,7 +79,7 @@ describe('ProfilePage', () => {
             expect(
                 within(screen.getByRole('main')).getByRole('button', { name: 'Выйти' }),
             ).toBeEnabled();
-            expect(await screen.findByText('me@example.com')).toBeInTheDocument();
+            expect(await screen.findByText('from-identity@example.com')).toBeInTheDocument();
             expect(screen.getByText('UUID пользователя').nextElementSibling).toHaveTextContent(
                 ownId,
             );

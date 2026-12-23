@@ -12,6 +12,7 @@ type AuthFormProps = {
     mode: 'login' | 'register';
     errors: { email?: string; password?: string };
     generalError: string | null;
+    notice?: string;
     loading: boolean;
     onSubmit: (fields: { email: string; password: string }) => Promise<void>;
 };
@@ -35,7 +36,7 @@ const formCopy = {
     },
 };
 
-export function AuthForm({ mode, errors, generalError, loading, onSubmit }: AuthFormProps) {
+export function AuthForm({ mode, errors, generalError, notice, loading, onSubmit }: AuthFormProps) {
     const copy = formCopy[mode];
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
@@ -102,6 +103,11 @@ export function AuthForm({ mode, errors, generalError, loading, onSubmit }: Auth
                             '& .MuiFormHelperText-root': { mx: 0, mt: 0.75, typography: 'body2' },
                         }}
                     >
+                        {notice && (
+                            <Alert severity="success" role="status">
+                                {notice}
+                            </Alert>
+                        )}
                         <div className="grid gap-1.5">
                             <Typography
                                 component="label"

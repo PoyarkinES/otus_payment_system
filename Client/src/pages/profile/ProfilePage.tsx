@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 
 import { CurrentAccount } from '@/pages/profile/CurrentAccount';
 import { LogoutButton } from '@/pages/profile/LogoutButton';
+import { ProfileActions } from '@/pages/profile/ProfileActions';
 import { ProfileDetails } from '@/pages/profile/ProfileDetails';
 import { ProfileWalletSection } from '@/pages/profile/ProfileWalletSection';
 
@@ -32,15 +33,20 @@ export function ProfilePage() {
                 <LogoutButton />
             </div>
             <CurrentAccount>
-                {({ claims, status, isActiveAdmin }) => (
+                {({ claims, email, status, isActiveAdmin }) => (
                     <>
                         <ProfileDetails
-                            email={claims.email}
+                            email={email}
                             userId={claims.userId}
                             roleLabel={roleLabel(claims.role)}
                             status={status}
                         />
-                        {status === 'Active' && <ProfileWalletSection />}
+                        {status === 'Active' && (
+                            <>
+                                <ProfileActions currentEmail={email} />
+                                <ProfileWalletSection />
+                            </>
+                        )}
                         {isActiveAdmin && (
                             <nav aria-label="Администрирование" className="flex flex-wrap gap-3">
                                 <Button component={Link} to="/admin/users" variant="outlined">

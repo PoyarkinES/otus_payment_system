@@ -1,26 +1,13 @@
 import { useNavigate } from 'react-router';
 import { useState } from 'react';
-import { z } from 'zod';
+import type { z } from 'zod';
 
 import { login, register } from '@/shared/api/generated/identity/endpoints/auth/auth';
+import { credentialsSchema as registerSchema } from '@/shared/auth/credentialsSchema';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { AuthForm } from '@/shared/ui/AuthForm';
 import { ApiProblem } from '@/shared/api/problem';
 import type { AuthTokens } from '@/shared/api/generated/identity/model';
-
-/**
- * Валидация пароля дублирует правила бэкенда (RegisterRequestValidator):
- * 8–128 символов, минимум одна буква и одна цифра.
- */
-const registerSchema = z.object({
-    email: z.string().email('Некорректный формат email').max(320),
-    password: z
-        .string()
-        .min(8, 'Пароль должен быть не короче 8 символов')
-        .max(128, 'Пароль должен быть не длиннее 128 символов')
-        .regex(/[A-Za-z]/, 'Пароль должен содержать хотя бы одну букву')
-        .regex(/[0-9]/, 'Пароль должен содержать хотя бы одну цифру'),
-});
 
 type RegisterFields = z.infer<typeof registerSchema>;
 
