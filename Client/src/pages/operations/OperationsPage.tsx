@@ -181,6 +181,14 @@ export function OperationsPage() {
                 </Typography>
                 {!error && walletId && <AmountVisibilityButton />}
             </div>
+            <Button
+                component={Link}
+                to="/transfers"
+                variant="outlined"
+                className="justify-self-start"
+            >
+                Исходящие переводы
+            </Button>
             {isPending && <LoadingState label="Загружаем кошелёк…" />}
             {error && <ErrorState error={error} onRetry={() => refetch()} />}
             {!error &&

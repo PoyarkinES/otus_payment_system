@@ -67,6 +67,7 @@ export function AppLayout() {
                     {sections.map(({ to, label, icon }) => {
                         const selected =
                             pathname === to ||
+                            (to === '/wallets' && pathname.startsWith('/transfers')) ||
                             (to === '/profile' && pathname.startsWith('/admin/'));
                         return (
                             <Button

@@ -6,8 +6,12 @@ import { CurrentAccount } from '@/pages/profile/CurrentAccount';
 export function AdminRoute() {
     return (
         <CurrentAccount>
-            {({ isActiveAdmin }) =>
-                isActiveAdmin ? <Outlet /> : <Alert severity="warning">Недостаточно прав</Alert>
+            {({ isActiveAdmin, claims }) =>
+                isActiveAdmin ? (
+                    <Outlet context={claims.userId} />
+                ) : (
+                    <Alert severity="warning">Недостаточно прав</Alert>
+                )
             }
         </CurrentAccount>
     );

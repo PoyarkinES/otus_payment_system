@@ -92,6 +92,11 @@ export function LoginPage() {
     return (
         <AuthForm
             mode="login"
+            notice={
+                location.state?.passwordChanged
+                    ? 'Пароль изменён. Войдите с новым паролем.'
+                    : undefined
+            }
             errors={errors}
             generalError={generalError}
             loading={loading}

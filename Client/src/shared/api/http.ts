@@ -1,3 +1,4 @@
+import { newGuid } from '@/shared/api/newGuid';
 import { env } from '@/shared/config/env';
 import { ApiNetworkError, ApiProblem } from '@/shared/api/problem';
 import {
@@ -60,7 +61,7 @@ async function sendRequest<T>(
     allowRefresh: boolean,
 ): Promise<T> {
     const { acceptStatus = [], ...init } = options;
-    const correlationId = newCorrelationId();
+    const correlationId = newGuid();
     const headers = new Headers(init.headers);
     headers.set(CORRELATION_HEADER, correlationId);
 
@@ -105,7 +106,12 @@ async function sendRequest<T>(
     }
 
     if (contentType.includes('application/problem+json') && isObject(body)) {
-        throw problemFromBody(body, response, traceId);
+        // Payments помечает даже успешную квитанцию 202 как application/problem+json.
+        const receipt =
+            response.status === 202 &&
+            url === '/api/transfers' &&
+            typeof body.transferId === 'string';
+        if (!receipt) throw problemFromBody(body, response, traceId);
     }
 
     const accepted = response.ok || acceptStatus.includes(response.status);
@@ -155,25 +161,12 @@ async function requestRotation(session: AuthTokensStorage): Promise<boolean> {
     }
 }
 
-/**
- * `crypto.randomUUID` есть только в secure context (https или localhost). Фронт, открытый
- * по http с другого адреса (стенд в Docker), иначе падал бы на каждом запросе.
- */
-function newCorrelationId(): string {
-    if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
-
-    const bytes = crypto.getRandomValues(new Uint8Array(16));
-    bytes[6] = (bytes[6] & 0x0f) | 0x40; // версия 4
-    bytes[8] = (bytes[8] & 0x3f) | 0x80; // вариант RFC 4122
-    const hex = [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
-    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-}
-
 function problemFromBody(body: Record<string, unknown>, response: Response, traceId: string) {
     return new ApiProblem({
         status: typeof body.status === 'number' ? body.status : response.status,
         title: asString(body.title) ?? (response.statusText || `HTTP ${response.status}`),
         detail: asString(body.detail),
+        code: asString(body.code),
         type: asString(body.type),
         traceId: asString(body.traceId) ?? traceId,
         errors: isObject(body.errors) ? (body.errors as Record<string, string[]>) : undefined,

@@ -64,6 +64,15 @@ describe('apiFetch', () => {
         expect(result.data).toEqual({ status: 'ok' });
     });
 
+    it('accepts a transfer receipt even when Payments labels the 202 as problem+json', async () => {
+        const receipt = { transferId: '737fc400-e107-4524-885f-75d52f78a38c', status: 'Created' };
+        server.use(http.post('*/api/transfers', () => problemJson(receipt, 202)));
+        await expect(apiFetch('/api/transfers', { method: 'POST' })).resolves.toMatchObject({
+            status: 202,
+            data: receipt,
+        });
+    });
+
     it('returns body for 503 with json body', async () => {
         const body = { status: 'degraded', services: { gateway: 'ok', identity: 'unavailable' } };
         server.use(http.get(URL, () => HttpResponse.json(body, { status: 503 })));
