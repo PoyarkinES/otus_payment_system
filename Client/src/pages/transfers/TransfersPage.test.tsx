@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { clearTokens } from '@/shared/api/auth/storage';
 import type { BffTransferResult } from '@/shared/api/generated/model';
@@ -47,7 +47,11 @@ beforeEach(() => {
         http.get('*/bff/transfers', () => HttpResponse.json({ transfers: [] })),
     );
 });
-afterEach(clearTokens);
+afterEach(() => {
+    clearTokens();
+    localStorage.clear();
+    vi.restoreAllMocks();
+});
 
 async function review() {
     const user = userEvent.setup();
@@ -59,6 +63,123 @@ async function review() {
 }
 
 describe('Transfers', () => {
+    it('never offers to repeat or save an incoming transfer', async () => {
+        server.use(
+            http.get(detail, () =>
+                HttpResponse.json({ ...transfer, fromUserId: recipient, toUserId: sender }),
+            ),
+        );
+        renderRoute('/transfers/' + transfer.id, true);
+        expect(await screen.findByRole('link', { name: 'Новый перевод' })).toBeVisible();
+        expect(screen.queryByRole('link', { name: 'Повторить перевод' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'В избранное' })).not.toBeInTheDocument();
+    });
+
+    it('only prefills the recipient when the previous amount is hidden', async () => {
+        server.use(http.get(detail, () => HttpResponse.json(transfer)));
+        renderRoute('/transfers/' + transfer.id, true);
+        await userEvent.click(await screen.findByRole('button', { name: 'Скрыть суммы' }));
+        await userEvent.click(await screen.findByRole('link', { name: 'Повторить перевод' }));
+        expect(await screen.findByLabelText('UUID получателя')).toHaveValue(recipient);
+        expect(screen.getByLabelText('Сумма перевода')).toHaveValue('');
+        expect(screen.getByText('Суммы скрыты. Введите сумму нового перевода.')).toBeVisible();
+        expect(screen.getByRole('button', { name: 'Продолжить' })).toBeDisabled();
+    });
+
+    it('repeats a completed transfer from history only after review, using a fresh key', async () => {
+        const keys: (string | null)[] = [];
+        const sent: unknown[] = [];
+        server.use(
+            http.get(detail, () => HttpResponse.json(transfer)),
+            http.get('*/bff/transfers', () =>
+                HttpResponse.json({ transfers: keys.length ? [transfer] : [] }),
+            ),
+            http.post('*/api/transfers', async ({ request }) => {
+                keys.push(request.headers.get('Idempotency-Key'));
+                sent.push(await request.json());
+                return accepted();
+            }),
+        );
+        renderRoute('/transfers', true);
+        const user = await review();
+        await user.click(screen.getByRole('button', { name: 'Подтвердить перевод' }));
+        await user.click(await screen.findByRole('link', { name: 'Новый перевод' }));
+        await user.click(await screen.findByRole('link', { name: /Перевод выполнен/ }));
+        await user.click(await screen.findByRole('link', { name: 'Повторить перевод' }));
+        expect(await screen.findByLabelText('UUID получателя')).toHaveValue(recipient);
+        const amount = screen.getByLabelText('Сумма перевода');
+        expect(amount).toHaveValue('125,1234');
+        fireEvent.change(amount, { target: { value: '501' } });
+        expect(screen.getByRole('button', { name: 'Продолжить' })).toBeDisabled();
+        fireEvent.change(amount, { target: { value: '12,01' } });
+        await user.click(screen.getByRole('button', { name: 'Продолжить' }));
+        expect(keys).toHaveLength(1);
+        await user.click(screen.getByRole('button', { name: 'Подтвердить перевод' }));
+        expect(await screen.findByRole('heading', { name: 'Перевод выполнен' })).toBeVisible();
+        expect(keys).toHaveLength(2);
+        expect(keys[1]).toBeTruthy();
+        expect(keys[1]).not.toBe(keys[0]);
+        expect(sent[1]).toEqual({ toUserId: recipient, amount: 12.01, currency: 'RUB' });
+    });
+
+    it('saves a named recipient locally, scopes favorites by sender and allows removal', async () => {
+        server.use(http.get(detail, () => HttpResponse.json(transfer)));
+        const user = userEvent.setup();
+        const page = renderRoute('/transfers/' + transfer.id, true);
+        await user.click(
+            await screen.findByRole('button', { name: 'Скопировать UUID получателя' }),
+        );
+        expect(await navigator.clipboard.readText()).toBe(recipient);
+        await user.click(await screen.findByRole('button', { name: 'В избранное' }));
+        await user.type(screen.getByLabelText('Имя в избранном'), 'Саша');
+        await user.click(screen.getByRole('button', { name: 'Сохранить' }));
+        expect(await screen.findByRole('button', { name: 'Убрать из избранного' })).toBeVisible();
+        page.unmount();
+        server.use(
+            http.get(
+                '*/bff/me',
+                () => HttpResponse.json({ userId: recipient, role: 'User', email: 'b@test.local' }),
+                { once: true },
+            ),
+        );
+        const other = renderRoute('/transfers', true);
+        await screen.findByLabelText('UUID получателя');
+        expect(
+            screen.queryByRole('button', { name: 'Избранные получатели' }),
+        ).not.toBeInTheDocument();
+        other.unmount();
+        renderRoute('/transfers', true);
+        await user.click(await screen.findByRole('button', { name: 'Избранные получатели' }));
+        const dialog = within(screen.getByRole('dialog'));
+        const saved = dialog.getByRole('button', { name: /^Саша/ });
+        expect(saved).toHaveTextContent(recipient);
+        await user.click(saved);
+        expect(screen.getByLabelText('UUID получателя')).toHaveValue(recipient);
+        expect(screen.getByLabelText('Сумма перевода')).toHaveValue('');
+        await user.click(screen.getByRole('button', { name: 'Избранные получатели' }));
+        await user.click(screen.getByRole('button', { name: 'Удалить Саша из избранного' }));
+        expect(
+            screen.queryByRole('button', { name: 'Избранные получатели' }),
+        ).not.toBeInTheDocument();
+        expect(screen.getByLabelText('UUID получателя')).toHaveValue(recipient);
+    });
+
+    it('keeps new transfers available when saving favorites fails', async () => {
+        server.use(http.get(detail, () => HttpResponse.json(transfer)));
+        const user = userEvent.setup();
+        renderRoute('/transfers/' + transfer.id, true);
+        await user.click(await screen.findByRole('button', { name: 'В избранное' }));
+        await user.type(screen.getByLabelText('Имя в избранном'), 'Саша');
+        vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+            throw new Error();
+        });
+        await user.click(screen.getByRole('button', { name: 'Сохранить' }));
+        expect(await screen.findByText(/Не удалось сохранить избранное/)).toBeVisible();
+        await user.click(screen.getByRole('button', { name: 'Отмена' }));
+        await user.click(screen.getByRole('link', { name: 'Новый перевод' }));
+        expect(await screen.findByLabelText('UUID получателя')).toHaveValue('');
+    });
+
     it('carries a wallet amount into the transfer without submitting it', async () => {
         renderRoute('/wallets', true);
         const input = await screen.findByRole('spinbutton', { name: 'Сумма операции' });
@@ -207,6 +328,7 @@ describe('Transfers', () => {
         expect(row).not.toHaveTextContent('125,1234');
         await userEvent.click(row);
         expect(await screen.findByText(/не отправляйте перевод повторно/i)).toBeVisible();
+        expect(screen.queryByRole('link', { name: 'Повторить перевод' })).not.toBeInTheDocument();
         expect(
             screen.queryByRole('button', { name: 'Подтвердить перевод' }),
         ).not.toBeInTheDocument();
@@ -233,6 +355,8 @@ describe('Transfers', () => {
         renderRoute('/transfers/' + transfer.id, true);
         expect(await screen.findByText(reason)).toBeVisible();
         expect(screen.getByText('Перевод отклонён')).toBeVisible();
+        expect(screen.queryByRole('link', { name: 'Повторить перевод' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'В избранное' })).not.toBeInTheDocument();
     });
 
     it('retries a status lookup without asking to send money again', async () => {

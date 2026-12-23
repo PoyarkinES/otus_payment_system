@@ -29,13 +29,16 @@ export function isFinal(status: string) {
     return status === 'Completed' || status === 'Failed';
 }
 
-type Transfer = BffTransferResult & { sourceWalletId?: string | null };
+export type Transfer = BffTransferResult & { sourceWalletId?: string | null };
+
+export function transferQueryKey(id: string) {
+    return ['/api/transfers/' + encodeURIComponent(id)] as const;
+}
 
 export function useTransfer(id: string) {
-    const path = '/api/transfers/' + encodeURIComponent(id);
     return useQuery({
-        queryKey: [path],
-        queryFn: async ({ signal }) => {
+        queryKey: transferQueryKey(id),
+        queryFn: async ({ signal, queryKey: [path] }) => {
             const { data } = await apiFetch<{ data: Transfer }>(path, { signal });
             return data;
         },

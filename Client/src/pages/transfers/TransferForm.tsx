@@ -16,10 +16,16 @@ import {
 } from '@/shared/api/generated/endpoints/bff/bff';
 import { newGuid } from '@/shared/api/newGuid';
 import { isApiProblem } from '@/shared/api/problem';
-import { createTransfer, type TransferRequest } from '@/shared/api/transfers';
+import {
+    createTransfer,
+    transferQueryKey,
+    type Transfer,
+    type TransferRequest,
+} from '@/shared/api/transfers';
 import { amountTypography } from '@/shared/theme/theme';
 import { ErrorState } from '@/shared/ui/ErrorState';
 import { LoadingState } from '@/shared/ui/LoadingState';
+import { FavoritePicker } from './FavoriteRecipients';
 
 const guid = z.guid();
 
@@ -43,11 +49,25 @@ export function TransferForm() {
     const { hidden } = useAmountVisibility();
     const navigate = useNavigate();
     const client = useQueryClient();
-    const [recipient, setRecipient] = useState('');
     const { state } = useLocation();
-    const [amount, setAmount] = useState<string>(() =>
-        typeof state?.amount === 'string' ? state.amount : '',
-    );
+    // В историю браузера передаём только ID. Кеш перевода очищается при смене аккаунта.
+    const [repeat] = useState(() => {
+        if (typeof state?.repeatId !== 'string') return;
+        const previous = client.getQueryData<Transfer>(transferQueryKey(state.repeatId));
+        if (
+            previous?.status === 'Completed' &&
+            previous.currency === 'RUB' &&
+            previous.id === state.repeatId &&
+            me.data?.status === 200 &&
+            previous.fromUserId === me.data.data.userId
+        )
+            return previous;
+    });
+    const [recipient, setRecipient] = useState(repeat?.toUserId ?? '');
+    const [amount, setAmount] = useState<string>(() => {
+        if (repeat) return hidden ? '' : String(repeat.amount).replace('.', ',');
+        return typeof state?.amount === 'string' ? state.amount : '';
+    });
     const [request, setRequest] = useState<TransferRequest | null>(null);
     // Уведомление о смене isPending может прийти уже после второго клика.
     const submitting = useRef(false);
@@ -221,19 +241,30 @@ export function TransferForm() {
                         },
                     }}
                     error={!!amount && !!amountError}
-                    helperText={(amount && amountError) || 'До 4 знаков после запятой.'}
+                    helperText={
+                        (amount && amountError) ||
+                        (hidden && repeat && !amount
+                            ? 'Суммы скрыты. Введите сумму нового перевода.'
+                            : 'До 4 знаков после запятой.')
+                    }
                 />
             </div>
-            <Button
-                type="submit"
-                variant="contained"
-                disableElevation
-                className="sm:justify-self-start"
-                sx={{ minHeight: 44, px: 4 }}
-                disabled={invalid}
-            >
-                Продолжить
-            </Button>
+            <div className="grid gap-3 sm:flex sm:flex-wrap">
+                <Button
+                    type="submit"
+                    variant="contained"
+                    disableElevation
+                    sx={{ minHeight: 44, px: 4 }}
+                    disabled={invalid}
+                >
+                    Продолжить
+                </Button>
+                <FavoritePicker
+                    key={me.data.data.userId}
+                    owner={me.data.data.userId}
+                    onSelect={setRecipient}
+                />
+            </div>
         </form>
     );
 }

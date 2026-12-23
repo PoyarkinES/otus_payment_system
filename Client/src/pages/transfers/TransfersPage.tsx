@@ -12,14 +12,17 @@ import { formatAmount } from '@/pages/wallets/formatAmount';
 import {
     getBffTransfersQueryKey,
     getBffWalletsQueryKey,
+    useBffMe,
     useBffTransfers,
 } from '@/shared/api/generated/endpoints/bff/bff';
 import type { BffTransferResult } from '@/shared/api/generated/model';
 import { isFinal, useTransfer } from '@/shared/api/transfers';
 import { amountTypography } from '@/shared/theme/theme';
+import { CopyUuid } from '@/shared/ui/CopyUuid';
 import { ErrorState } from '@/shared/ui/ErrorState';
 import { LoadingState } from '@/shared/ui/LoadingState';
 import { TransferForm } from './TransferForm';
+import { FavoriteButton } from './FavoriteRecipients';
 
 const date = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -64,6 +67,29 @@ function explanation(transfer: BffTransferResult) {
                     return transfer.failureMessage || 'Не удалось выполнить перевод.';
             }
     }
+}
+
+function CompletedActions({ transfer }: { transfer: BffTransferResult }) {
+    const me = useBffMe();
+    if (me.data?.status !== 200 || me.data.data.userId !== transfer.fromUserId) return null;
+    return (
+        <>
+            <Button
+                component={Link}
+                to="/transfers"
+                state={{ repeatId: transfer.id }}
+                variant="outlined"
+                sx={{ minHeight: 44 }}
+            >
+                Повторить перевод
+            </Button>
+            <FavoriteButton
+                key={transfer.toUserId}
+                owner={transfer.fromUserId}
+                recipient={transfer.toUserId}
+            />
+        </>
+    );
 }
 
 function TransferDetails({ id }: { id: string }) {
@@ -116,7 +142,10 @@ function TransferDetails({ id }: { id: string }) {
                                 Получатель
                             </Typography>
                             <Typography component="dd" className="m-0 wrap-anywhere">
-                                {data.toUserId}
+                                <CopyUuid
+                                    value={data.toUserId}
+                                    label="Скопировать UUID получателя"
+                                />
                             </Typography>
                         </div>
                         <div>
@@ -129,14 +158,20 @@ function TransferDetails({ id }: { id: string }) {
                         </div>
                     </dl>
                     {isFinal(data.status) && (
-                        <Button
-                            component={Link}
-                            to="/transfers"
-                            variant="contained"
-                            disableElevation
-                        >
-                            Новый перевод
-                        </Button>
+                        <div className="grid w-full gap-3 sm:flex sm:flex-wrap">
+                            <Button
+                                component={Link}
+                                to="/transfers"
+                                variant="contained"
+                                disableElevation
+                                sx={{ minHeight: 44 }}
+                            >
+                                Новый перевод
+                            </Button>
+                            {data.status === 'Completed' &&
+                                data.currency === 'RUB' &&
+                                data.id === id && <CompletedActions transfer={data} />}
+                        </div>
                     )}
                 </>
             )}

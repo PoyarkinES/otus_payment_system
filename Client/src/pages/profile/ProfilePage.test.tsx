@@ -30,6 +30,20 @@ function mockAccount(role: string | null, status: string) {
 afterEach(clearTokens);
 
 describe('ProfilePage', () => {
+    it('copies the account UUID and explains when clipboard access is denied', async () => {
+        mockAccount('User', 'Active');
+        const user = userEvent.setup();
+        renderRoute('/profile', true);
+        const copy = await screen.findByRole('button', { name: 'Скопировать UUID пользователя' });
+        await user.click(copy);
+        expect(await navigator.clipboard.readText()).toBe(ownId);
+        expect(await screen.findByText('UUID скопирован')).toBeVisible();
+        const write = vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValueOnce(new Error());
+        await user.click(copy);
+        expect(await screen.findByText(/Скопируйте UUID вручную/)).toBeVisible();
+        write.mockRestore();
+    });
+
     it('revokes the refreshed session from the profile and opens the default page for the next account', async () => {
         const user = userEvent.setup();
         const tokens = {
