@@ -40,7 +40,7 @@
 ├── global.json                  # зафиксированная версия .NET SDK
 ├── docker-compose.yml           # демо-стек M1 из публичных GHCR-образов
 ├── .dockerignore
-├── openapi/                     # OpenAPI-контракты Identity и Gateway (генерируются, не правятся руками)
+├── openapi/                     # OpenAPI-контракты Identity, Gateway и Payments (генерируются, не правятся руками)
 ├── Client/                      # веб-клиент: React SPA, ходит только через Gateway (см. Client/README.md)
 ├── Shared/
 │   ├── Otus.PaymentSystem.Shared.sln
