@@ -1,6 +1,6 @@
 # Контракты API: что сделано и с чего начать
 
-> **Обновлено 22.11.2026.** Спецификации Identity и Gateway хранятся в `openapi/`; Gateway BFF включает сводку кошельков, а Orval-клиент генерируется из gateway-спеки.
+> **Обновлено 23.12.2026.** Спецификации Identity, Gateway и Payments хранятся в `openapi/`; Gateway BFF включает сводку кошельков и историю переводов, а Orval-клиент генерируется из gateway-спеки.
 > **Связанные:** [#22](https://github.com/PoyarkinES/otus_payment_system/issues/22) · [#21](https://github.com/PoyarkinES/otus_payment_system/issues/21) · [#48](https://github.com/PoyarkinES/otus_payment_system/issues/48) · [#49](https://github.com/PoyarkinES/otus_payment_system/issues/49) · [ADR 0001](./adr/0001-api-gateway.md) · [Единый формат ошибок](./api-errors.ru.md)
 
 ## 0. С чего начать
@@ -19,7 +19,7 @@
 | Структурное логирование, correlation ID, `X-Correlation-Id` на Gateway и Identity | #20, PR #97 | ✅ в `main` |
 | Единый контракт ошибок: поля, content-type, маппинг статусов, `traceId` | [api-errors.ru.md](./api-errors.ru.md) | ✅ задокументирован и реализован (#22) |
 | Решение по хранению refresh-токена (SHA-256, не HMAC) | [db-schema.ru.md](./db-schema.ru.md):46, 332 | ✅ зафиксировано |
-| Целевые маршруты Gateway и BFF | [ADR 0001](./adr/0001-api-gateway.md):38–53 | ✅ есть, но неполные |
+| Целевые маршруты Gateway и BFF | [ADR 0001](./adr/0001-api-gateway.md):38–53 | ✅ есть: identity, wallets, transfers |
 | Матрица auth-политик по эндпоинтам | [auth-requirements.ru.md](./auth-requirements.ru.md):88–95 | ✅ нормативная |
 | Внутренние контракты контекстов (агрегаты, события, JSON-конверт) | [bounded-contexts.md](./bounded-contexts.md):116, 560–580 | ✅ частично |
 
@@ -36,7 +36,7 @@
 
 **Чего нет:**
 
-1. ~~Спецификации Gateway/BFF~~ — ✅ появилась в M1.1 (#107): `openapi/gateway.v1.json`, job `openapi-gateway-drift`. Для Identity — [openapi/identity.v1.json](../openapi/identity.v1.json), job `openapi-drift`.
+1. ~~Спецификации Gateway/BFF~~ — ✅ появилась в M1.1 (#107): `openapi/gateway.v1.json`, job `openapi-gateway-drift`. Для Identity — [openapi/identity.v1.json](../openapi/identity.v1.json), job `openapi-drift`; для Payments — [openapi/payments.v1.json](../openapi/payments.v1.json), job `openapi-payments-drift`.
 2. Описания DTO в доках — только в коде и в сгенерированной спеке.
 3. Contract-тестов на поведение (не только drift): формат проверяется unit-тестами middleware, а не схемой.
 
@@ -48,7 +48,7 @@
 | Генератор | Swashbuckle 7.2.0 (уже в Identity), второй не добавляем | Миграция на `Microsoft.AspNetCore.OpenApi` — отдельная задача, не совмещаем с #22 |
 | Где лежит артефакт | `openapi/{service}.v1.json`, генерируется, руками не правится | Дифф виден в PR, имя файла задаёт версию |
 | Как держим актуальность | CI: regenerate → `git diff --exit-code -- openapi` | Без проверки файл устаревает молча |
-| Источник формата ошибок | [api-errors.ru.md](./api-errors.ru.md) | Один формат для Gateway и Identity |
+| Источник формата ошибок | [api-errors.ru.md](./api-errors.ru.md) | Один формат для Gateway, Identity и Payments |
 
 ## 4. План по шагам
 
