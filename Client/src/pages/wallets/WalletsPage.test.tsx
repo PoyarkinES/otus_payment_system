@@ -54,6 +54,29 @@ function openPage(path = '/wallets') {
 }
 
 describe('WalletsPage', () => {
+    it('shows balances, reference and time for a recent operation', async () => {
+        const entry = {
+            ...rub.recentOperations[0],
+            description: 'Оплата заказа',
+            referenceId: 'ref-42',
+            balanceBefore: 2500.1234,
+            balanceAfter: 0.1234,
+        };
+        summary([{ ...rub, recentOperations: [entry] }]);
+        openPage();
+        await userEvent.click(await screen.findByRole('button', { name: /Исходящий перевод/ }));
+        const dialog = within(await screen.findByRole('dialog', { name: 'Детали операции' }));
+        expect(dialog.getByText('Оплата заказа')).toBeVisible();
+        expect(dialog.getByText('−2 500,00 ₽')).toBeVisible();
+        expect(dialog.getByText('Баланс до').nextElementSibling).toHaveTextContent('2 500,1234 ₽');
+        expect(dialog.getByText('Баланс после').nextElementSibling).toHaveTextContent('0,1234 ₽');
+        expect(dialog.getByText('ref-42')).toBeVisible();
+        expect(dialog.getByText('op2')).toBeVisible();
+        expect(dialog.getByText(/\d{2}:\d{2}:\d{2}/)).toHaveAttribute('datetime', entry.createdAt);
+        await userEvent.click(dialog.getByRole('button', { name: 'Закрыть' }));
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
     it('labels available and reserved amounts separately and formats each wallet in its own currency', async () => {
         summary([rub, { id: 'other', currency: 'USD', available: 0, held: 12.25 }]);
         openPage();
